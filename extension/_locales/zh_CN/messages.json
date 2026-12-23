@@ -1,0 +1,13 @@
+{
+  "extName": { "message": "XShareCard - X 推文分享卡片" },
+  "extDescription": { "message": "在 X (Twitter) 每条推文下方添加一键保存精美分享卡片按钮，支持 8 款主题、配图、引用推文、互动数据与本地离线二维码。" },
+  "actionTitle": { "message": "XShareCard 卡片样式设置" },
+  "btnAriaLabel": { "message": "保存推文分享卡片" },
+  "btnTooltip": { "message": "保存推文分享卡片 (XShareCard)" },
+  "toastSaved": { "message": "分享卡片已保存为 PNG" },
+  "toastSavedCopied": { "message": "分享卡片已保存并复制到剪贴板" },
+  "toastCopyBtn": { "message": "复制图片" },
+  "toastCopied": { "message": "已复制" },
+  "toastCopyFailed": { "message": "复制失败" },
+  "toastError": { "message": "生成卡片失败，请稍后重试" }
+}

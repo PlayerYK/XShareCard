@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>XShareCard</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="brand">
+        <img src="../icons/icon32.png" alt="XShareCard" class="brand-icon" width="26" height="26">
+        <div class="brand-text">
+          <h1 class="brand-title">XShareCard</h1>
+          <p class="brand-sub" data-i18n="brandSub">Click the card icon under any post to save PNG</p>
+        </div>
+      </div>
+      <div class="header-right">
+        <select id="langSelect" class="lang-select" aria-label="Language"></select>
+        <span id="saveStatus" class="save-status" aria-live="polite" data-i18n="statusSynced">Synced</span>
+      </div>
+    </header>
+
+    <section class="preview-section" aria-label="Live Preview">
+      <div class="section-row">
+        <span class="section-label" data-i18n="sectionPreview">Live Preview</span>
+        <button id="exportSampleBtn" type="button" class="text-btn" data-i18n="btnDownloadSample">Download Sample</button>
+      </div>
+      <div class="preview-stage">
+        <canvas id="previewCanvas" class="preview-canvas"></canvas>
+      </div>
+    </section>
+
+    <main class="controls">
+      <section class="control-group">
+        <div class="section-row">
+          <h2 class="section-label" data-i18n="sectionThemes">Card Themes</h2>
+          <span id="activePresetName" class="section-hint">Dawn Glow</span>
+        </div>
+        <div id="presetGrid" class="preset-grid" role="radiogroup" aria-label="Card Themes"></div>
+      </section>
+
+      <section class="control-group">
+        <h2 class="section-label" data-i18n="sectionElements">Card Elements</h2>
+        <div class="toggle-grid">
+          <label class="toggle-chip">
+            <input type="checkbox" data-setting="showAvatar">
+            <span class="toggle-box" aria-hidden="true"></span>
+            <span class="toggle-text" data-i18n="elAvatar">Avatar</span>
+          </label>
+          <label class="toggle-chip">
+            <input type="checkbox" data-setting="showVerified">
+            <span class="toggle-box" aria-hidden="true"></span>
+            <span class="toggle-text" data-i18n="elVerified">Verified Badge</span>
+          </label>
+          <label class="toggle-chip">
+            <input type="checkbox" data-setting="showMedia">
+            <span class="toggle-box" aria-hidden="true"></span>
+            <span class="toggle-text" data-i18n="elMedia">Post Media</span>
+          </label>
+          <label class="toggle-chip">
+            <input type="checkbox" data-setting="showQuote">
+            <span class="toggle-box" aria-hidden="true"></span>
+            <span class="toggle-text" data-i18n="elQuote">Quoted Post</span>
+          </label>
+          <label class="toggle-chip">
+            <input type="checkbox" data-setting="showTime">
+            <span class="toggle-box" aria-hidden="true"></span>
+            <span class="toggle-text" data-i18n="elTime">Timestamp</span>
+          </label>
+          <label class="toggle-chip">
+            <input type="checkbox" data-setting="showMetrics">
+            <span class="toggle-box" aria-hidden="true"></span>
+            <span class="toggle-text" data-i18n="elMetrics">Metrics</span>
+          </label>
+          <label class="toggle-chip">
+            <input type="checkbox" data-setting="showQrCode">
+            <span class="toggle-box" aria-hidden="true"></span>
+            <span class="toggle-text" data-i18n="elQrCode">Post QR Code</span>
+          </label>
+          <label class="toggle-chip">
+            <input type="checkbox" data-setting="showBrandMark">
+            <span class="toggle-box" aria-hidden="true"></span>
+            <span class="toggle-text" data-i18n="elBrandMark">X Corner Mark</span>
+          </label>
+        </div>
+      </section>
+
+      <section class="control-group">
+        <h2 class="section-label" data-i18n="sectionLayout">Typography & Export</h2>
+        <div class="segment-rows">
+          <div class="segment-row">
+            <span class="row-label" data-i18n="labelFontSize">Font Size</span>
+            <div class="segmented" data-segment="fontSize" role="radiogroup">
+              <button type="button" class="seg-btn" data-value="sm" data-i18n="fontSm">Small</button>
+              <button type="button" class="seg-btn" data-value="md" data-i18n="fontMd">Medium</button>
+              <button type="button" class="seg-btn" data-value="lg" data-i18n="fontLg">Large</button>
+            </div>
+          </div>
+          <div class="segment-row">
+            <span class="row-label" data-i18n="labelPadding">Outer Padding</span>
+            <div class="segmented" data-segment="paddingSize" role="radiogroup">
+              <button type="button" class="seg-btn" data-value="sm" data-i18n="padSm">Compact</button>
+              <button type="button" class="seg-btn" data-value="md" data-i18n="padMd">Balanced</button>
+              <button type="button" class="seg-btn" data-value="lg" data-i18n="padLg">Spacious</button>
+            </div>
+          </div>
+          <div class="segment-row">
+            <span class="row-label" data-i18n="labelScale">Export Quality</span>
+            <div class="segmented" data-segment="exportScale" role="radiogroup">
+              <button type="button" class="seg-btn" data-value="2" data-i18n="scale2x">2x HD</button>
+              <button type="button" class="seg-btn" data-value="3" data-i18n="scale3x">3x Ultra</button>
+            </div>
+          </div>
+        </div>
+
+        <label class="switch-row">
+          <span class="switch-label-group">
+            <span class="switch-title" data-i18n="switchCopyTitle">Also copy image to clipboard</span>
+            <span class="switch-desc" data-i18n="switchCopyDesc">Paste directly into chats or social apps</span>
+          </span>
+          <span class="switch-control">
+            <input type="checkbox" data-setting="copyToClipboard">
+            <span class="switch-track" aria-hidden="true"></span>
+          </span>
+        </label>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span class="footer-note" data-i18n="footerNote">100% local rendering & offline QR code</span>
+      <button id="resetBtn" type="button" class="text-btn muted" data-i18n="btnReset">Reset</button>
+    </footer>
+  </div>
+
+  <script src="../src/i18n.js"></script>
+  <script src="../src/presets.js"></script>
+  <script src="../src/qrcode.js"></script>
+  <script src="../src/renderer.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

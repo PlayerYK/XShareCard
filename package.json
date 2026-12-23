@@ -1,0 +1,15 @@
+{
+  "name": "x-share-card",
+  "version": "1.0.0",
+  "private": true,
+  "description": "X (Twitter) 推文一键保存精美分享卡片浏览器扩展",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "pack": "node scripts/build.mjs --pack",
+    "clean": "node scripts/build.mjs --clean",
+    "test": "node tests/test-core.mjs"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

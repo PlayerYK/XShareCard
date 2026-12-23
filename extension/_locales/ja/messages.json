@@ -1,0 +1,13 @@
+{
+  "extName": { "message": "XShareCard - Xポスト共有カード" },
+  "extDescription": { "message": "X (Twitter) の各ポスト下部にワンクリック保存ボタンを追加。8種のテーマ、画像、引用ポスト、オフラインQRコード付きの高画質PNGカードを保存。" },
+  "actionTitle": { "message": "XShareCard カード設定" },
+  "btnAriaLabel": { "message": "ポストを共有カードとして保存" },
+  "btnTooltip": { "message": "共有カードPNGを保存 (XShareCard)" },
+  "toastSaved": { "message": "共有カードをPNGで保存しました" },
+  "toastSavedCopied": { "message": "保存してクリップボードにコピーしました" },
+  "toastCopyBtn": { "message": "画像をコピー" },
+  "toastCopied": { "message": "コピー済み" },
+  "toastCopyFailed": { "message": "コピー失敗" },
+  "toastError": { "message": "カードの生成に失敗しました" }
+}

@@ -1,0 +1,13 @@
+{
+  "extName": { "message": "XShareCard - X Tweet Share Card" },
+  "extDescription": { "message": "Add a one-click share card button under every X (Twitter) post. Save crisp PNG cards with 8 themes, media, quotes, and offline QR codes." },
+  "actionTitle": { "message": "XShareCard Settings" },
+  "btnAriaLabel": { "message": "Save post as share card" },
+  "btnTooltip": { "message": "Save share card PNG (XShareCard)" },
+  "toastSaved": { "message": "Share card saved as PNG" },
+  "toastSavedCopied": { "message": "Card saved & copied to clipboard" },
+  "toastCopyBtn": { "message": "Copy image" },
+  "toastCopied": { "message": "Copied" },
+  "toastCopyFailed": { "message": "Copy failed" },
+  "toastError": { "message": "Failed to generate card, please try again" }
+}

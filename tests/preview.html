@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>XShareCard 视觉与提取验证页</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 24px;
+      background: #E2E8F0;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+    }
+    h1 { margin: 0 0 16px; font-size: 18px; color: #0F172A; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(320px, 640px));
+      gap: 24px;
+    }
+    .item {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .label {
+      font-size: 13px;
+      font-weight: 600;
+      color: #334155;
+    }
+    canvas {
+      max-width: 100%;
+      height: auto !important;
+      border-radius: 8px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+    }
+    #domResult {
+      margin-top: 20px;
+      padding: 14px;
+      background: #FFFFFF;
+      border-radius: 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      white-space: pre-wrap;
+      border: 1px solid #CBD5E1;
+    }
+  </style>
+</head>
+<body>
+  <h1>XShareCard — 8 套主题与排版变体实时渲染验证</h1>
+  <div id="grid" class="grid"></div>
+  <pre id="domResult"></pre>
+
+  <!-- Simulated realistic X tweet article with nested quote tweet for DOM extraction test -->
+  <div id="mockXDom" style="display:none">
+    <article data-testid="tweet">
+      <div data-testid="Tweet-User-Avatar">
+        <img src="https://pbs.twimg.com/profile_images/1001/av_normal.jpg" alt="avatar">
+      </div>
+      <div data-testid="User-Name">
+        <a href="/yukun_dev"><span>Yukun</span><img alt="🚀" src="https://abs-0.twimg.com/emoji/v2/svg/1f680.svg"></a>
+        <svg data-testid="icon-verified" fill="#1D9BF0"></svg>
+        <span>@yukun_dev</span>
+      </div>
+      <div data-testid="tweetText"><span>刚做了一个超顺手的 X 分享卡片扩展</span><img alt="✨" src="https://abs-0.twimg.com/emoji/v2/svg/2728.svg"><span> 点击底部图标一键保存 PNG！ #ChromeExtension @xsharecard</span></div>
+      <div data-testid="tweetPhoto"><img src="https://pbs.twimg.com/media/ABC123?format=jpg&name=small" alt="photo"></div>
+      <div role="link" tabindex="0">
+        <div data-testid="User-Name">
+          <a href="/design_daily"><span>Design Daily</span></a>
+          <svg data-testid="icon-verified" fill="#E2B719"></svg>
+          <span>@design_daily</span>
+        </div>
+        <div data-testid="tweetText"><span>Great typography makes every shared quote stand out.</span></div>
+      </div>
+      <a href="/yukun_dev/status/1871234567890999"><time datetime="2026-12-23T12:26:00.000Z">8:26 PM</time></a>
+      <div role="group">
+        <button data-testid="reply" aria-label="18 Replies"><span>18</span></button>
+        <button data-testid="retweet" aria-label="95 Reposts"><span>95</span></button>
+        <button data-testid="like" aria-label="1.4K Likes"><span>1.4K</span></button>
+        <a href="/yukun_dev/status/1871234567890999/analytics" aria-label="25.2K Views"><span>25.2K</span></a>
+      </div>
+    </article>
+  </div>
+
+  <script src="../extension/src/presets.js"></script>
+  <script src="../extension/src/qrcode.js"></script>
+  <script src="../extension/src/extractor.js"></script>
+  <script src="../extension/src/renderer.js"></script>
+  <script src="preview.js"></script>
+</body>
+</html>

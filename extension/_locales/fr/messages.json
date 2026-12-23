@@ -1,6 +1,6 @@
 {
   "extName": { "message": "XShareCard - Cartes de partage X" },
-  "extDescription": { "message": "Ajoutez un bouton sous chaque post X (Twitter) pour enregistrer une carte PNG en un clic. 8 thèmes, médias, citations et QR code hors ligne." },
+  "extDescription": { "message": "Enregistrez tout post X (Twitter) en carte PNG en un clic. 8 thèmes, médias, citations et QR code hors ligne." },
   "actionTitle": { "message": "Paramètres XShareCard" },
   "btnAriaLabel": { "message": "Enregistrer le post en carte de partage" },
   "btnTooltip": { "message": "Enregistrer la carte PNG (XShareCard)" },

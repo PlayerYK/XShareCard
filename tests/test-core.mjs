@@ -60,6 +60,8 @@ test('all 7 _locales and runtime i18n dictionaries have complete, matching keys'
     for (const k of enLocaleKeys) {
       assert.ok(typeof parsed[k].message === 'string' && parsed[k].message.length > 0);
     }
+    assert.ok(parsed.extName.message.length <= 45, `${loc} extName exceeds 45 chars`);
+    assert.ok(parsed.extDescription.message.length <= 132, `${loc} extDescription exceeds 132 chars`);
   }
 
   const enRuntimeKeys = Object.keys(i18n.MESSAGES.en).sort();

@@ -11,7 +11,7 @@
 
 - **Name**: `XShareCard - X Tweet Share Card`
 - **Short Summary (≤ 132 chars)**:
-  > Add a one-click share card button under every X (Twitter) post. Save crisp PNG cards with 8 themes, media, quotes, and offline QR codes.
+  > Save any X (Twitter) post as a crisp PNG share card in one click. 8 themes, media grids, quoted posts, and offline QR codes.
 
 ### Detailed Description (`en`)
 ```text
@@ -136,7 +136,7 @@ XShareCard는 각 게시물 하단 액션 바에 자연스럽게 어우러지는
 
 - **Nombre**: `XShareCard - Tarjetas para X`
 - **Resumen corto (≤ 132 caracteres)**:
-  > Añade un botón para guardar cualquier publicación de X (Twitter) como una tarjeta PNG con un clic. 8 temas, imágenes, citas y código QR sin conexión.
+  > Guarda cualquier post de X (Twitter) como tarjeta PNG en un clic. 8 temas, fotos, citas y código QR sin conexión.
 
 ### Descripción detallada (`es`)
 ```text
@@ -161,7 +161,7 @@ Todo se procesa 100% en tu navegador. Sin rastreo, sin analíticas y sin recopil
 
 - **Nom**: `XShareCard - Cartes de partage X`
 - **Résumé court (≤ 132 caractères)**:
-  > Ajoutez un bouton sous chaque post X (Twitter) pour enregistrer une carte PNG en un clic. 8 thèmes, médias, citations et QR code hors ligne.
+  > Enregistrez tout post X (Twitter) en carte PNG en un clic. 8 thèmes, médias, citations et QR code hors ligne.
 
 ### Description détaillée (`fr`)
 ```text

@@ -1,5 +1,5 @@
 /**
- * XShareCard - Popup Settings Controller, i18n Manager & Real-Time Canvas Preview.
+ * XShareCard - Popup Settings Controller, i18n Manager & Real-Time Canvas Preview (v1.1).
  * Uses zero innerHTML; all dynamic UI elements are built with safe DOM APIs.
  */
 (function () {
@@ -9,11 +9,14 @@
   const presetsApi = globalThis.XShareCardPresets;
   const rendererApi = globalThis.XShareCardRenderer;
 
+  const CHROME_STORE_REVIEW_URL = 'https://chromewebstore.google.com/detail/fhcgimihblkcdlemkjdghpifkonpghda/reviews';
+  const EDGE_STORE_REVIEW_URL = 'https://microsoftedge.microsoft.com/addons/detail/clpmchgcodijebmhhhnipppedmjagjfn';
+  const REVIEW_PROMPT_THRESHOLD = 10;
+
   let settings = presetsApi.sanitizeSettings(presetsApi.DEFAULT_SETTINGS);
   let sampleImages = new Map();
   let statusFadeTimer = null;
 
-  // Illustrative public-figure example (Elon Musk / SpaceX Mars vision) for offline live preview
   const SAMPLE_TWEET = {
     tweetId: '1871234567890123456',
     permalink: 'https://x.com/elonmusk/status/1871234567890123456',
@@ -39,7 +42,7 @@
       media: [],
       formattedTime: '2026-12-23'
     },
-    formattedTime: '2026-12-23 · 20:26',
+    formattedTime: '2026-12-25 · 20:26',
     metrics: {
       replies: '8.4K',
       reposts: '24.6K',
@@ -55,7 +58,6 @@
   function buildSampleImages() {
     const map = new Map();
 
-    // Stylized emblem avatar for Elon Musk sample
     const avCanvas = document.createElement('canvas');
     avCanvas.width = 96;
     avCanvas.height = 96;
@@ -72,7 +74,6 @@
     avCtx.fillText('E', 48, 50);
     map.set('__sample_avatar__', avCanvas);
 
-    // SpaceX emblem avatar
     const qAv = document.createElement('canvas');
     qAv.width = 48;
     qAv.height = 48;
@@ -86,7 +87,6 @@
     qCtx.fillText('X', 24, 25);
     map.set('__sample_quote_avatar__', qAv);
 
-    // Stylized Mars orbital horizon graphic (100% generated locally)
     const ph = document.createElement('canvas');
     ph.width = 640;
     ph.height = 280;
@@ -98,7 +98,6 @@
     pCtx.fillStyle = sky;
     pCtx.fillRect(0, 0, 640, 280);
 
-    // Subtle stars
     pCtx.fillStyle = 'rgba(255, 255, 255, 0.65)';
     [[74, 42, 1.4], [142, 78, 1], [230, 34, 1.5], [312, 62, 1.1], [418, 40, 1.3], [548, 66, 1.2], [588, 36, 1]].forEach(([sx, sy, sr]) => {
       pCtx.beginPath();
@@ -106,7 +105,6 @@
       pCtx.fill();
     });
 
-    // Warm Mars horizon glow
     const sun = pCtx.createRadialGradient(470, 150, 10, 470, 150, 150);
     sun.addColorStop(0, 'rgba(254, 215, 170, 0.92)');
     sun.addColorStop(0.45, 'rgba(234, 88, 12, 0.36)');
@@ -114,7 +112,6 @@
     pCtx.fillStyle = sun;
     pCtx.fillRect(0, 0, 640, 280);
 
-    // Curved planetary limb
     pCtx.fillStyle = 'rgba(15, 23, 42, 0.9)';
     pCtx.beginPath();
     pCtx.moveTo(0, 232);
@@ -128,13 +125,17 @@
     return map;
   }
 
-  function hasChromeStorage() {
+  function hasChromeSync() {
     return typeof chrome !== 'undefined' && Boolean(chrome.storage && chrome.storage.sync);
+  }
+
+  function hasChromeLocal() {
+    return typeof chrome !== 'undefined' && Boolean(chrome.storage && chrome.storage.local);
   }
 
   function loadSettings() {
     return new Promise((resolve) => {
-      if (!hasChromeStorage()) {
+      if (!hasChromeSync()) {
         resolve(settings);
         return;
       }
@@ -149,7 +150,7 @@
 
   function saveSettings(nextSettings) {
     settings = presetsApi.sanitizeSettings(nextSettings);
-    if (hasChromeStorage()) {
+    if (hasChromeSync()) {
       chrome.storage.sync.set(settings);
     }
     applyLocalization();
@@ -167,6 +168,36 @@
     statusFadeTimer = setTimeout(() => {
       el.textContent = msg('statusSynced');
     }, 1200);
+  }
+
+  function initReviewBanner() {
+    const banner = document.getElementById('reviewBanner');
+    const rateLink = document.getElementById('rateStoreLink');
+    const starLink = document.getElementById('githubStarLink');
+    const dismissBtn = document.getElementById('dismissReviewBtn');
+    if (!banner || !rateLink || !starLink || !dismissBtn) return;
+
+    const isEdge = typeof navigator !== 'undefined' && /\bEdg\//.test(navigator.userAgent || '');
+    rateLink.href = isEdge ? EDGE_STORE_REVIEW_URL : CHROME_STORE_REVIEW_URL;
+
+    const dismiss = () => {
+      banner.hidden = true;
+      if (hasChromeLocal()) {
+        chrome.storage.local.set({ xscReviewDismissed: true });
+      }
+    };
+
+    dismissBtn.addEventListener('click', dismiss);
+    rateLink.addEventListener('click', dismiss);
+    starLink.addEventListener('click', dismiss);
+
+    if (!hasChromeLocal()) return;
+    chrome.storage.local.get({ xscExportCount: 0, xscReviewDismissed: false }, (data) => {
+      if (chrome.runtime.lastError) return;
+      if (!data.xscReviewDismissed && data.xscExportCount >= REVIEW_PROMPT_THRESHOLD) {
+        banner.hidden = false;
+      }
+    });
   }
 
   function buildLanguageSelect() {
@@ -235,6 +266,11 @@
         el.textContent = msg(key);
       }
     });
+
+    const dismissBtn = document.getElementById('dismissReviewBtn');
+    if (dismissBtn) {
+      dismissBtn.setAttribute('aria-label', msg('reviewDismissAria'));
+    }
 
     document.querySelectorAll('.preset-btn').forEach((btn) => {
       const label = btn.querySelector('.preset-name');
@@ -318,6 +354,17 @@
     }
   }
 
+  function renderFooterVersion() {
+    const el = document.getElementById('footerVersion');
+    if (!el) return;
+    let version = '';
+    if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.getManifest === 'function') {
+      const m = chrome.runtime.getManifest();
+      if (m && m.version) version = String(m.version);
+    }
+    el.textContent = version ? `XShareCard v${version}` : 'XShareCard';
+  }
+
   function renderPreview() {
     const canvas = document.getElementById('previewCanvas');
     if (!canvas) return;
@@ -326,9 +373,11 @@
 
   async function init() {
     sampleImages = buildSampleImages();
+    renderFooterVersion();
     buildLanguageSelect();
     buildPresetGrid();
     bindControls();
+    initReviewBanner();
     await loadSettings();
     applyLocalization();
     syncControlsToState();

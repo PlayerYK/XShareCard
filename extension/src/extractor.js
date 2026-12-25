@@ -1,7 +1,7 @@
 /**
  * XShareCard - Resilient DOM Tweet Extractor for x.com / twitter.com.
  * Uses semantic data-testid selectors rather than obfuscated CSS classes.
- * Strictly separates main tweet content from nested quote tweets.
+ * Supports quote tweets, polls, X native translations, X Articles, and truncation detection.
  */
 (function (root) {
   'use strict';
@@ -13,6 +13,8 @@
     'ton.twimg.com',
     'video.twimg.com'
   ]);
+
+  const TRANSLATION_LABEL_RE = /(translated from|翻译自|由.*翻译|翻譯自|由.*翻譯|による翻訳|에서 번역|traducido del|traduit de)/i;
 
   function isSafeTwimgUrl(rawUrl) {
     if (!rawUrl || typeof rawUrl !== 'string') return false;
@@ -45,9 +47,6 @@
     }
   }
 
-  /**
-   * Extracts clean plain text from an element while preserving Twemoji <img alt="..."> and line breaks.
-   */
   function extractTextWithEmoji(el) {
     if (!el) return '';
     let out = '';
@@ -72,15 +71,11 @@
     return out;
   }
 
-  /**
-   * Detects verified badge type: 'blue' | 'gold' | 'gray' | null
-   */
   function detectVerifiedType(scopeEl) {
     if (!scopeEl) return null;
     const badge = scopeEl.querySelector('svg[data-testid="icon-verified"]');
     if (!badge) return null;
 
-    // Inspect SVG fill / color attributes or inline styles
     const htmlColorHints = [];
     const checkAttrs = (node) => {
       if (!node || !node.getAttribute) return;
@@ -99,7 +94,6 @@
     if (joined.includes('829aab') || joined.includes('130, 154, 171')) {
       return 'gray';
     }
-    // Check computed color if available in browser
     if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
       try {
         const computed = window.getComputedStyle(badge).color || '';
@@ -116,15 +110,11 @@
     return 'blue';
   }
 
-  /**
-   * Locates the nested quote tweet container inside an article, if any.
-   */
   function findQuoteRoot(articleEl) {
     const userNames = articleEl.querySelectorAll('[data-testid="User-Name"]');
     if (userNames.length < 2) return null;
 
     const secondUserName = userNames[1];
-    // Walk up until we hit the quoted card wrapper (role="link" or direct border container inside article)
     let cur = secondUserName.parentElement;
     let candidate = null;
     while (cur && cur !== articleEl) {
@@ -132,7 +122,6 @@
         candidate = cur;
         break;
       }
-      // Fallback: a container that holds the second User-Name but NOT the first User-Name
       if (!cur.contains(userNames[0])) {
         candidate = cur;
       }
@@ -160,7 +149,6 @@
       if (links.length >= 1) {
         displayName = extractTextWithEmoji(links[0]).trim();
       }
-      // Look for @handle across spans or second link
       const spans = Array.from(userNameEl.querySelectorAll('span'));
       for (const sp of spans) {
         const t = (sp.textContent || '').trim();
@@ -179,13 +167,11 @@
       }
     }
 
-    // Avatar
     let avatarUrl = '';
     const avatarContainers = Array.from(scopeEl.querySelectorAll('[data-testid="Tweet-User-Avatar"]'))
       .filter((el) => isQuote ? true : !isInside(el, quoteRoot));
     let avatarImg = avatarContainers[0] ? avatarContainers[0].querySelector('img') : null;
     if (!avatarImg && isQuote) {
-      // Quote tweets sometimes render a small avatar img outside Tweet-User-Avatar
       avatarImg = scopeEl.querySelector('img[src*="profile_images"]');
     }
     if (avatarImg) {
@@ -200,26 +186,216 @@
     };
   }
 
-  function extractTweetText(scopeEl, quoteRoot, isQuote) {
-    const textEls = Array.from(scopeEl.querySelectorAll('[data-testid="tweetText"]'))
-      .filter((el) => isQuote ? true : !isInside(el, quoteRoot));
-
-    if (textEls.length > 0) {
-      return textEls
-        .map((el) => extractTextWithEmoji(el))
-        .join('\n\n')
-        .replace(/\r\n/g, '\n')
-        .trim();
-    }
-
-    // Fallback for X Articles / long-form rich text
-    if (!isQuote) {
-      const longform = scopeEl.querySelector('[data-testid="twitterArticleReadView"], [data-testid="longformRichTextComponent"]');
-      if (longform && !isInside(longform, quoteRoot)) {
-        return extractTextWithEmoji(longform).replace(/\r\n/g, '\n').trim();
+  /**
+   * Detects X's native translation label inside the main tweet (e.g. "Translated from English by Google").
+   */
+  function findTranslationLabel(scopeEl, quoteRoot) {
+    const candidates = Array.from(scopeEl.querySelectorAll('[data-testid="translationHeader"], span, div'))
+      .filter((el) => !isInside(el, quoteRoot) && el.children.length <= 2);
+    for (const el of candidates) {
+      const txt = (el.textContent || '').trim();
+      if (txt.length >= 4 && txt.length <= 64 && TRANSLATION_LABEL_RE.test(txt)) {
+        return txt;
       }
     }
     return '';
+  }
+
+  /**
+   * Extracts main text + optional X native translation (when user clicked "Translate post").
+   */
+  function extractTextAndTranslation(scopeEl, quoteRoot, isQuote) {
+    const textEls = Array.from(scopeEl.querySelectorAll('[data-testid="tweetText"]'))
+      .filter((el) => isQuote ? true : !isInside(el, quoteRoot));
+
+    let text = '';
+    let translation = null;
+
+    if (textEls.length >= 2 && !isQuote) {
+      const firstText = extractTextWithEmoji(textEls[0]).replace(/\r\n/g, '\n').trim();
+      const secondText = extractTextWithEmoji(textEls[1]).replace(/\r\n/g, '\n').trim();
+      const lang0 = (textEls[0].getAttribute('lang') || '').toLowerCase();
+      const lang1 = (textEls[1].getAttribute('lang') || '').toLowerCase();
+      const transLabel = findTranslationLabel(scopeEl, quoteRoot);
+
+      if (secondText && secondText !== firstText && (transLabel || (lang0 && lang1 && lang0 !== lang1))) {
+        text = firstText;
+        translation = {
+          text: secondText,
+          label: transLabel || ''
+        };
+      } else {
+        text = textEls
+          .map((el) => extractTextWithEmoji(el))
+          .join('\n\n')
+          .replace(/\r\n/g, '\n')
+          .trim();
+      }
+    } else if (textEls.length === 1) {
+      text = extractTextWithEmoji(textEls[0]).replace(/\r\n/g, '\n').trim();
+    }
+
+    // Check if X native translation rendered as a non-tweetText sibling right under translation label
+    if (!isQuote && text && !translation) {
+      const labelText = findTranslationLabel(scopeEl, quoteRoot);
+      if (labelText) {
+        const transNodes = Array.from(scopeEl.querySelectorAll('[lang]'))
+          .filter((el) => !isInside(el, quoteRoot) && !textEls.includes(el) && !textEls.some((t) => t.contains(el) || el.contains(t)));
+        for (const tn of transNodes) {
+          if (tn.closest('[data-testid="User-Name"]') || tn.closest('[role="group"]')) continue;
+          const candidate = extractTextWithEmoji(tn).replace(/\r\n/g, '\n').trim();
+          if (candidate.length >= 2 && candidate !== text && !TRANSLATION_LABEL_RE.test(candidate)) {
+            translation = { text: candidate, label: labelText };
+            break;
+          }
+        }
+      }
+    }
+
+    // Fallback for X Articles / long-form rich text
+    let article = null;
+    if (!isQuote) {
+      const articleRoot = scopeEl.querySelector('[data-testid="twitterArticleReadView"], [data-testid="longformRichTextComponent"]');
+      if (articleRoot && !isInside(articleRoot, quoteRoot)) {
+        const titleEl = scopeEl.querySelector('[data-testid="twitter-article-title"], h1');
+        const coverImg = scopeEl.querySelector('[data-testid="article-cover-image"] img, [data-testid="twitterArticleReadView"] img');
+        const title = titleEl ? extractTextWithEmoji(titleEl).trim() : '';
+        const coverUrl = coverImg ? upgradePhotoUrl(coverImg.getAttribute('src') || '') : '';
+        const bodyText = extractTextWithEmoji(articleRoot).replace(/\r\n/g, '\n').trim();
+        if (title || coverUrl) {
+          article = {
+            title: title || 'X Article',
+            excerpt: bodyText.slice(0, 360) + (bodyText.length > 360 ? '…' : ''),
+            coverUrl
+          };
+        } else if (!text && bodyText) {
+          text = bodyText;
+        }
+      }
+    }
+
+    const showMoreLink = !isQuote
+      ? Array.from(scopeEl.querySelectorAll('[data-testid="tweet-text-show-more-link"]'))
+        .find((el) => !isInside(el, quoteRoot))
+      : null;
+
+    return {
+      text,
+      translation,
+      article,
+      isTruncated: Boolean(showMoreLink)
+    };
+  }
+
+  function parsePollChoiceNode(node) {
+    if (!node) return null;
+    // Collect distinct text pieces from leaf child elements so adjacent spans like
+    // <span>Mars 2030</span><span>72.5%</span> never merge into "203072.5%".
+    const parts = [];
+    const spans = Array.from(node.querySelectorAll('span, div')).filter((el) => el.children.length === 0);
+    if (spans.length > 0) {
+      for (const sp of spans) {
+        const txt = extractTextWithEmoji(sp).replace(/\s+/g, ' ').trim();
+        if (txt) parts.push(txt);
+      }
+    } else {
+      const txt = extractTextWithEmoji(node).replace(/\s+/g, ' ').trim();
+      if (txt) parts.push(txt);
+    }
+
+    if (parts.length === 0) return null;
+
+    let percent = null;
+    const labelParts = [];
+    for (const part of parts) {
+      const exactPct = part.match(/^(\d{1,3}(?:\.\d+)?)\s*%$/);
+      if (exactPct && percent === null) {
+        const val = parseFloat(exactPct[1]);
+        if (val >= 0 && val <= 100) {
+          percent = val;
+          continue;
+        }
+      }
+      labelParts.push(part);
+    }
+
+    let label = labelParts.join(' ').trim();
+    if (percent === null && label) {
+      const trailingPct = label.match(/(?:^|\s)(\d{1,3}(?:\.\d+)?)\s*%$/);
+      if (trailingPct) {
+        const val = parseFloat(trailingPct[1]);
+        if (val >= 0 && val <= 100) {
+          percent = val;
+          label = label.slice(0, trailingPct.index).replace(/[·•\s-]+$/, '').trim();
+        }
+      }
+    }
+
+    if (!label) return null;
+    return { label, percent };
+  }
+
+  /**
+   * Extracts X Poll ([data-testid="cardPoll"]) options, percentages, and vote summary.
+   */
+  function extractPoll(articleEl, quoteRoot) {
+    const pollEl = Array.from(articleEl.querySelectorAll('[data-testid="cardPoll"]'))
+      .find((el) => !isInside(el, quoteRoot));
+    if (!pollEl) return null;
+
+    const options = [];
+    const choiceNodes = Array.from(pollEl.querySelectorAll('[role="radio"], [role="listitem"], li'));
+
+    if (choiceNodes.length > 0) {
+      for (const node of choiceNodes) {
+        const parsed = parsePollChoiceNode(node);
+        if (parsed) options.push(parsed);
+      }
+    } else {
+      const lines = extractTextWithEmoji(pollEl)
+        .split('\n')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        const exactPct = line.match(/^(\d{1,3}(?:\.\d+)?)\s*%$/);
+        if (exactPct && i > 0) {
+          options.push({ label: lines[i - 1], percent: parseFloat(exactPct[1]) });
+        } else {
+          const inlinePct = line.match(/(?:^|\s)(\d{1,3}(?:\.\d+)?)\s*%$/);
+          if (inlinePct) {
+            const lbl = line.slice(0, inlinePct.index).trim();
+            if (lbl) options.push({ label: lbl, percent: parseFloat(inlinePct[1]) });
+          }
+        }
+      }
+    }
+
+    if (options.length === 0) return null;
+
+    // Mark highest percentage option(s) as winner
+    const numericPcts = options.map((o) => (typeof o.percent === 'number' ? o.percent : -1));
+    const maxPct = Math.max(...numericPcts);
+    for (const opt of options) {
+      opt.isWinner = maxPct > 0 && opt.percent === maxPct;
+    }
+
+    // Extract footer summary (votes count / time remaining)
+    let summary = '';
+    const spans = Array.from(pollEl.querySelectorAll('span'))
+      .map((s) => (s.textContent || '').trim())
+      .filter(Boolean);
+    for (let i = spans.length - 1; i >= 0; i--) {
+      if (/(votes?|票|票数|final results|最终结果|最終結果|left|剩余|残り|남음|votos)/i.test(spans[i])) {
+        summary = spans[i];
+        break;
+      }
+    }
+
+    return {
+      options: options.slice(0, 4),
+      summary
+    };
   }
 
   function extractMedia(scopeEl, quoteRoot, isQuote) {
@@ -233,7 +409,6 @@
       items.push({ url: safe, type });
     };
 
-    // 1. Photos
     const photos = Array.from(scopeEl.querySelectorAll('[data-testid="tweetPhoto"] img'))
       .filter((img) => isQuote ? true : !isInside(img, quoteRoot));
     for (const img of photos) {
@@ -242,7 +417,6 @@
       addItem(src, 'photo');
     }
 
-    // 2. Videos / GIFs
     const videoContainers = Array.from(scopeEl.querySelectorAll('[data-testid="videoPlayer"], [data-testid="videoComponent"]'))
       .filter((el) => isQuote ? true : !isInside(el, quoteRoot));
     for (const vc of videoContainers) {
@@ -260,11 +434,10 @@
       }
     }
 
-    // 3. Link preview card image (only if no photos/videos yet and not quote)
     let linkCard = null;
     if (!isQuote) {
       const cardEl = Array.from(scopeEl.querySelectorAll('[data-testid="card.wrapper"]'))
-        .find((el) => !isInside(el, quoteRoot));
+        .find((el) => !isInside(el, quoteRoot) && !el.querySelector('[data-testid="cardPoll"]'));
       if (cardEl) {
         const cardImg = cardEl.querySelector('img');
         const cardImgUrl = cardImg ? upgradePhotoUrl(cardImg.getAttribute('src') || '') : '';
@@ -329,7 +502,6 @@
 
   function parseMetricCount(el) {
     if (!el) return '';
-    // Try visible counter text first
     const spans = Array.from(el.querySelectorAll('span'));
     for (const sp of spans) {
       const t = (sp.textContent || '').trim();
@@ -337,7 +509,6 @@
         return t;
       }
     }
-    // Fallback to aria-label number (e.g. "1234 Likes" or "1,234 次喜欢")
     const aria = el.getAttribute('aria-label') || '';
     const m = aria.match(/(\d[\d,.]*[KMB万亿]?)/i);
     if (m) return m[1];
@@ -364,7 +535,6 @@
     let likes = parseMetricCount(likeBtn);
     let views = parseMetricCount(viewsLink);
 
-    // Focal tweet detail page fallback: stats links like /retweets, /likes
     if (!reposts) {
       const rtLink = findBtn(['a[href$="/retweets"]']);
       reposts = parseMetricCount(rtLink);
@@ -394,15 +564,13 @@
     return `${y}-${mo}-${day} · ${hh}:${mm}`;
   }
 
-  /**
-   * Main entry point: extracts structured tweet data from an <article data-testid="tweet">.
-   */
   function extractTweet(articleEl) {
     if (!articleEl) return null;
 
     const quoteRoot = findQuoteRoot(articleEl);
     const author = extractAuthor(articleEl, quoteRoot, false);
-    const text = extractTweetText(articleEl, quoteRoot, false);
+    const { text, translation, article, isTruncated } = extractTextAndTranslation(articleEl, quoteRoot, false);
+    const poll = extractPoll(articleEl, quoteRoot);
     const { media, linkCard } = extractMedia(articleEl, quoteRoot, false);
     const { timestampIso, displayTime, permalink, tweetId } = extractTimestampAndUrl(articleEl, quoteRoot);
     const metrics = extractMetrics(articleEl, quoteRoot);
@@ -410,16 +578,16 @@
     let quote = null;
     if (quoteRoot) {
       const qAuthor = extractAuthor(quoteRoot, null, true);
-      const qText = extractTweetText(quoteRoot, null, true);
+      const qTextRes = extractTextAndTranslation(quoteRoot, null, true);
       const qMediaInfo = extractMedia(quoteRoot, null, true);
       const qTimeEl = quoteRoot.querySelector('time');
       const qTimeIso = qTimeEl ? (qTimeEl.getAttribute('datetime') || '') : '';
       const qTimeText = qTimeEl ? (qTimeEl.textContent || '').trim() : '';
 
-      if (qText || qMediaInfo.media.length > 0) {
+      if (qTextRes.text || qMediaInfo.media.length > 0) {
         quote = {
           author: qAuthor,
-          text: qText,
+          text: qTextRes.text,
           media: qMediaInfo.media.slice(0, 2),
           formattedTime: formatTimestamp(qTimeIso, qTimeText)
         };
@@ -431,18 +599,19 @@
       permalink: permalink || 'https://x.com',
       author,
       text,
+      translation,
+      article,
+      poll,
       media,
       linkCard,
       quote,
+      isTruncated,
       timestampIso,
       formattedTime: formatTimestamp(timestampIso, displayTime),
       metrics
     };
   }
 
-  /**
-   * Finds the primary action bar ([role="group"]) belonging to the main tweet (not inside a quote).
-   */
   function findActionBar(articleEl) {
     if (!articleEl) return null;
     const quoteRoot = findQuoteRoot(articleEl);
@@ -461,6 +630,7 @@
   const api = {
     extractTweet,
     findActionBar,
+    parsePollChoiceNode,
     isSafeTwimgUrl,
     upgradeAvatarUrl,
     upgradePhotoUrl,

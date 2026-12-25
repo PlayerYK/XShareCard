@@ -11,7 +11,7 @@
 
 - **Name**: `XShareCard - X Tweet Share Card`
 - **Short Summary (≤ 132 chars)**:
-  > Save any X (Twitter) post as a crisp PNG share card in one click. 8 themes, media grids, quoted posts, and offline QR codes.
+  > Save any X (Twitter) post as a crisp PNG share card in one click. 4 themes, media grids, quoted posts, and offline QR codes.
 
 ### Detailed Description (`en`)
 ```text
@@ -21,7 +21,7 @@ XShareCard adds a native-feeling Share Card icon right inside every post's actio
 
 KEY FEATURES
 • Instant One-Click PNG Export: Click the card icon under any post to save immediately, with a subtle toast offering quick Copy-to-Clipboard.
-• 8 Curated Visual Themes: Includes minimal light, deep dark, soft gradients, warm editorial paper, and native X styles.
+• 4 Curated Visual Themes: Includes X Dark, Dawn Glow, Sage Mist, and Warm Paper styles.
 • Complete Post Fidelity: Renders avatars, verified badges, emoji and @mention/#hashtag highlights, 1–4 photo grids, video covers, quoted posts, timestamps, and engagement stats.
 • Offline QR Code Generator: Built-in local QR encoder embeds a scannable link back to the original post without contacting any third-party QR API.
 • Multi-Language Interface: Automatic browser detection and manual switching across 7 supported languages.
@@ -36,7 +36,7 @@ PRIVACY FIRST
 
 - **扩展名称**：`XShareCard - X 推文分享卡片`
 - **简短说明（≤ 132 字符）**：
-  > 在 X (Twitter) 每条推文下方添加一键保存精美分享卡片按钮，支持 8 款主题、配图、引用推文、互动数据与本地离线二维码。
+  > 在 X (Twitter) 每条推文下方添加一键保存精美分享卡片按钮，支持 4 款主题、配图、引用推文、互动数据与本地离线二维码。
 
 ### 详细说明 (`zh_CN`)
 ```text
@@ -44,7 +44,7 @@ XShareCard 在每条推文底部的操作栏右侧融入一枚原生风格的「
 
 【核心特性】
 • 一键直出高清 PNG：无需繁琐的二次弹窗，点击推文下方图标即刻保存；保存后弹出轻提示，支持顺手复制图片到剪贴板。
-• 8 款精选卡片主题：涵盖极简白、深邃暗黑、柔和渐变、暖纸书摘与 X 原生风格。
+• 4 款精选卡片主题：涵盖 X 原生暗色、晨曦渐变、青岚渐变与暖纸书摘风格。
 • 完整推文元素还原：支持作者头像、认证徽章、中英与 Emoji 排版、多图网格、视频封面、嵌套引用推文、发布时间与互动数据。
 • 本地离线原推二维码：内置纯本地 QR Code 编码器，扫码即可直达原推文，不向第三方服务发送链接。
 • 实时预览与多语言支持：点击工具栏扩展图标即可实时预览并自定义元素、字号、留白与 2x/3x 清晰度，内置 7 种界面语言。
@@ -59,7 +59,7 @@ XShareCard 在每条推文底部的操作栏右侧融入一枚原生风格的「
 
 - **擴充功能名稱**：`XShareCard - X 貼文分享卡片`
 - **簡短說明（≤ 132 字元）**：
-  > 在 X (Twitter) 每則貼文下方加入一鍵儲存精美分享卡片按鈕，支援 8 款主題、圖片、引用貼文、互動數據與本地離線 QR Code。
+  > 在 X (Twitter) 每則貼文下方加入一鍵儲存精美分享卡片按鈕，支援 4 款主題、圖片、引用貼文、互動數據與本地離線 QR Code。
 
 ### 詳細說明 (`zh_TW`)
 ```text
@@ -67,7 +67,7 @@ XShareCard 會在每則貼文底部的操作列中加入一枚原生風格的「
 
 【核心特色】
 • 一鍵直接匯出 PNG：點擊貼文下方圖示即可儲存，無需繁瑣彈窗；儲存後提供一鍵複製圖片至剪貼簿。
-• 8 款精選卡片主題：涵蓋極簡亮色、深邃暗黑、柔和漸層、暖紙書摘與 X 原生風格。
+• 4 款精選卡片主題：涵蓋 X 原生暗色、晨曦漸層、青嵐漸層與暖紙書摘風格。
 • 完整貼文元素還原：支援頭像、認證徽章、多語與 Emoji 排版、多圖網格、影片封面、引用貼文、發佈時間與互動數據。
 • 本地離線 QR Code：內建純本地 QR Code 產生器，掃碼即可前往原始貼文，絕不傳送連結至第三方伺服器。
 • 即時預覽與多國語言：在擴充功能彈窗中即時預覽並自訂元素與 2x/3x 畫質，內建 7 種介面語言。
@@ -82,7 +82,7 @@ XShareCard 會在每則貼文底部的操作列中加入一枚原生風格的「
 
 - **拡張機能名**：`XShareCard - Xポスト共有カード`
 - **概要（132文字以内）**：
-  > X (Twitter) の各ポスト下部にワンクリック保存ボタンを追加。8種のテーマ、画像、引用ポスト、オフラインQRコード付きの高画質PNGカードを保存。
+  > X (Twitter) の各ポスト下部にワンクリック保存ボタンを追加。4種のテーマ、画像、引用ポスト、オフラインQRコード付きの高画質PNGカードを保存。
 
 ### 詳細説明 (`ja`)
 ```text
@@ -90,7 +90,7 @@ XShareCard は各ポスト下部のアクションバーに自然なデザイン
 
 【主な機能】
 • ワンクリックで PNG 即時保存：面倒な確認画面なしでワンクリック保存。保存直後の通知からクリップボードコピーも可能です。
-• 厳選された 8 種類のテーマ：ミニマル、ダーク、やわらかなグラデーション、紙面風、X ネイティブ風を用意。
+• 厳選された 4 種類のテーマ：X ダーク、サンライズ、セージミスト、ウォーム紙面を用意。
 • ポスト要素を忠実に再現：アイコン、認証バッジ、日本語・絵文字テキスト、複数画像グリッド、動画サムネイル、引用ポスト、日時やリアクション数に対応。
 • 完全オフライン QR コード生成：外部APIを一切使わず、ブラウザ内で元ポストへの QR コードを生成します。
 • リアルタイムプレビュー＆多言語対応：ポップアップ画面で要素のオン/オフや文字サイズ・余白を即座に調整可能。7言語に対応しています。
@@ -105,7 +105,7 @@ XShareCard は各ポスト下部のアクションバーに自然なデザイン
 
 - **확장 프로그램 이름**：`XShareCard - X 게시물 공유 카드`
 - **간단한 설명 (132자 이내)**：
-  > X (Twitter) 모든 게시물 하단에 원클릭 공유 카드 저장 버튼을 추가합니다. 8가지 테마, 이미지, 인용 게시물, 오프라인 QR 코드를 지원합니다.
+  > X (Twitter) 모든 게시물 하단에 원클릭 공유 카드 저장 버튼을 추가합니다. 4가지 테마, 이미지, 인용 게시물, 오프라인 QR 코드를 지원합니다.
 
 ### 상세 설명 (`ko`)
 ```text
@@ -113,7 +113,7 @@ XShareCard는 X (Twitter) 각 게시물 하단 액션 바에 자연스럽게 어
 
 [주요 기능]
 • 원클릭 즉시 PNG 저장: 복잡한 팝업 없이 클릭 한 번으로 바로 다운로드되며, 클립보드 복사도 함께 지원합니다.
-• 8가지 감각적인 카드 테마: 미니멀 화이트, 딥 다크, 부드러운 그라데이션, 웜 페이퍼, X 네이티브 스타일을 제공합니다.
+• 4가지 감각적인 카드 테마: X 다크, 선라이즈, 세이지 미스트, 웜 페이퍼 스타일을 제공합니다.
 • 게시물 요소 완벽 지원: 프로필 사진, 인증 배지, 한글·이모지 텍스트, 다중 이미지 그리드, 동영상 썸네일, 인용 게시물, 작성 시간 및 반응 지표.
 • 오프라인 QR 코드 내장: 외부 서버를 거치지 않고 브라우저 로컬에서 원본 게시물 QR 코드를 생성합니다.
 • 실시간 미리보기 및 다국어 지원: 팝업에서 모든 요소와 여백, 글자 크기를 실시간으로 커스터마이징할 수 있으며 7개 언어를 지원합니다.
@@ -128,7 +128,7 @@ XShareCard는 X (Twitter) 각 게시물 하단 액션 바에 자연스럽게 어
 
 - **Nombre**: `XShareCard - Tarjetas para X`
 - **Resumen corto (≤ 132 caracteres)**:
-  > Guarda cualquier post de X (Twitter) como tarjeta PNG en un clic. 8 temas, fotos, citas y código QR sin conexión.
+  > Guarda cualquier post de X (Twitter) como tarjeta PNG en un clic. 4 temas, fotos, citas y código QR sin conexión.
 
 ### Descripción detallada (`es`)
 ```text
@@ -138,7 +138,7 @@ XShareCard integra un botón discreto en la barra de acciones de cada publicaci�
 
 CARACTERÍSTICAS PRINCIPALES
 • Exportación PNG en un clic: guarda al instante sin ventanas molestas, con opción rápida de copiar la imagen al portapapeles.
-• 8 temas seleccionados: estilos minimalista, oscuro, degradados suaves, papel cálido y aspecto nativo de X.
+• 4 temas seleccionados: X Oscuro, Alba Suave, Bruma Salvia y Papel Cálido.
 • Fidelidad total: avatares, insignias verificadas, emojis, menciones y hashtags destacados, cuadrículas de fotos, miniaturas de video, citas, fecha y métricas.
 • Código QR 100% sin conexión: genera localmente un QR hacia la publicación original sin enviar enlaces a APIs externas.
 • Interfaz multilingüe: detección automática del navegador y selector manual en 7 idiomas.
@@ -153,7 +153,7 @@ Todo se procesa 100% en tu navegador. Sin rastreo, sin analíticas y sin recopil
 
 - **Nom**: `XShareCard - Cartes de partage X`
 - **Résumé court (≤ 132 caractères)**:
-  > Enregistrez tout post X (Twitter) en carte PNG en un clic. 8 thèmes, médias, citations et QR code hors ligne.
+  > Enregistrez tout post X (Twitter) en carte PNG en un clic. 4 thèmes, médias, citations et QR code hors ligne.
 
 ### Description détaillée (`fr`)
 ```text
@@ -163,7 +163,7 @@ XShareCard ajoute un bouton natif dans la barre d'actions de chaque post. Clique
 
 FONCTIONNALITÉS CLÉS
 • Export PNG en un clic : téléchargement immédiat sans étape superflue, avec copie rapide dans le presse-papiers.
-• 8 thèmes soignés : styles minimaliste, sombre, dégradés doux, papier chaud et apparence native de X.
+• 4 thèmes soignés : X Sombre, Aube Douce, Brume Sauge et Papier Chaud.
 • Rendu complet du post : avatars, badges vérifiés, emojis, @mentions/#hashtags, grilles de photos, aperçus vidéo, posts cités, date et statistiques.
 • QR Code hors ligne : encodage 100% local vers le post original, sans jamais solliciter d'API externe.
 • Interface multilingue : détection automatique du navigateur et sélecteur intégré en 7 langues.

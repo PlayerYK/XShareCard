@@ -1,6 +1,6 @@
 {
   "extName": { "message": "XShareCard - Tarjetas para X" },
-  "extDescription": { "message": "Guarda cualquier post de X (Twitter) como tarjeta PNG en un clic. 8 temas, fotos, citas y código QR sin conexión." },
+  "extDescription": { "message": "Guarda cualquier post de X (Twitter) como tarjeta PNG en un clic. 4 temas, fotos, citas y código QR sin conexión." },
   "actionTitle": { "message": "Ajustes de XShareCard" },
   "btnAriaLabel": { "message": "Guardar publicación como tarjeta" },
   "btnTooltip": { "message": "Guardar tarjeta PNG (XShareCard)" },

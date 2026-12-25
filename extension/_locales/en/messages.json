@@ -1,6 +1,6 @@
 {
   "extName": { "message": "XShareCard - X Tweet Share Card" },
-  "extDescription": { "message": "Save any X (Twitter) post as a crisp PNG share card in one click. 8 themes, media grids, quoted posts, and offline QR codes." },
+  "extDescription": { "message": "Save any X (Twitter) post as a crisp PNG share card in one click. 4 themes, media grids, quoted posts, and offline QR codes." },
   "actionTitle": { "message": "XShareCard Settings" },
   "btnAriaLabel": { "message": "Save post as share card" },
   "btnTooltip": { "message": "Save share card PNG (XShareCard)" },

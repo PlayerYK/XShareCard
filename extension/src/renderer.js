@@ -1,12 +1,14 @@
 /**
- * XShareCard - High-DPI Canvas 2D Card Rendering Engine.
+ * XShareCard - High-DPI Canvas 2D Card Rendering Engine (v1.1).
  * Shared between content script (PNG export) and popup (live preview).
- * Zero external dependencies; two-pass exact measurement + crisp Retina rendering.
+ * Supports 4 themes, aspect ratios (auto/3:4/1:1/16:9), subtle watermark,
+ * CJK/Latin punctuation prohibition, polls, bilingual translations, and X Articles.
  */
 (function (root) {
   'use strict';
 
   const CARD_LOGICAL_WIDTH = 640;
+  const LANDSCAPE_LOGICAL_WIDTH = 820;
 
   const PADDING_MAP = {
     sm: { outer: 24, cardX: 28, cardY: 26 },
@@ -20,8 +22,13 @@
     lg: { body: 20, lineHeight: 33, quote: 17, quoteLineHeight: 26.5 }
   };
 
-  // Tokenize tweet text into styled runs: plain text vs accent highlights (@mention, #tag, $tag, URL)
   const TOKEN_REGEX = /(https?:\/\/[^\s]+|(?<![\w/])@[A-Za-z0-9_]{1,30}|(?<![\w/])#[\p{L}\p{N}_]+|(?<![\w/])\$[A-Za-z]{1,10}\b)/gu;
+
+  // Characters forbidden at the start of a wrapped line (CJK + Latin kinsoku rules)
+  const NO_LINE_START = new Set([
+    '!', '?', ',', '.', ':', ';', ')', ']', '}', '%',
+    '。', '，', '、', '！', '？', '：', '；', '）', '】', '》', '”', '’', '』', '」', '…', '·'
+  ]);
 
   function tokenizeParagraph(paragraph) {
     const runs = [];
@@ -57,12 +64,6 @@
     return /^[A-Za-z0-9_@#$/.:?&=%+-]$/.test(ch);
   }
 
-  /**
-   * Splits runs into atomic wrapping units:
-   * - Spaces stay attachable
-   * - Latin words stay together unless wider than maxWidth (then break by grapheme)
-   * - CJK characters and emojis break cleanly at grapheme boundaries
-   */
   function splitRunsToAtoms(runs) {
     const atoms = [];
     for (const run of runs) {
@@ -93,8 +94,7 @@
   }
 
   /**
-   * Wraps multi-paragraph tweet text into styled lines measured with the active canvas font.
-   * Each line is an array of { text, accent, width }.
+   * Wraps multi-paragraph rich text into styled lines with CJK/Latin punctuation prohibition.
    */
   function wrapRichText(ctx, text, maxWidth, fontStr) {
     if (!text) return [];
@@ -107,7 +107,6 @@
     for (let pIdx = 0; pIdx < paragraphs.length; pIdx++) {
       const para = paragraphs[pIdx];
       if (!para.trim()) {
-        // Preserve intentional blank line (avoid leading/trailing empty lines)
         if (pIdx > 0 && pIdx < paragraphs.length - 1) {
           lines.push([]);
         }
@@ -121,7 +120,6 @@
       let currentWidth = 0;
 
       const pushCurrentLine = () => {
-        // Trim trailing space
         while (currentLine.length > 0 && currentLine[currentLine.length - 1].isSpace) {
           currentLine.pop();
         }
@@ -132,13 +130,37 @@
 
       for (const atom of atoms) {
         if (atom.isSpace && currentLine.length === 0) {
-          continue; // Don't start wrapped line with whitespace
+          continue;
         }
         const atomWidth = ctx.measureText(atom.text).width;
 
         if (currentWidth + atomWidth <= maxWidth) {
           currentLine.push({ text: atom.text, accent: atom.accent, isSpace: atom.isSpace, width: atomWidth });
           currentWidth += atomWidth;
+        } else if (NO_LINE_START.has(atom.text) && currentLine.length > 0) {
+          // Punctuation prohibition: pull previous non-space atom onto the next line with this mark
+          // unless it barely overhangs (<= 45% width), in which case keep it naturally attached.
+          if (currentWidth + atomWidth <= maxWidth + Math.min(8, atomWidth * 0.45)) {
+            currentLine.push({ text: atom.text, accent: atom.accent, isSpace: false, width: atomWidth });
+            currentWidth += atomWidth;
+          } else {
+            // Trim trailing spaces from current line first
+            while (currentLine.length > 0 && currentLine[currentLine.length - 1].isSpace) {
+              const sp = currentLine.pop();
+              currentWidth -= sp.width;
+            }
+            if (currentLine.length > 1) {
+              const carried = currentLine.pop();
+              pushCurrentLine();
+              currentLine.push(carried);
+              currentLine.push({ text: atom.text, accent: atom.accent, isSpace: false, width: atomWidth });
+              currentWidth = carried.width + atomWidth;
+            } else {
+              // Single huge item on line: attach punctuation to avoid orphan
+              currentLine.push({ text: atom.text, accent: atom.accent, isSpace: false, width: atomWidth });
+              pushCurrentLine();
+            }
+          }
         } else if (atomWidth <= maxWidth) {
           if (currentLine.length > 0) {
             pushCurrentLine();
@@ -148,7 +170,7 @@
             currentWidth = atomWidth;
           }
         } else {
-          // Single long token (e.g. long URL) exceeds maxWidth -> break by grapheme
+          // Single long token (e.g. URL) exceeds maxWidth -> break by grapheme
           const chars = splitGraphemes(atom.text);
           for (const ch of chars) {
             const cw = ctx.measureText(ch).width;
@@ -195,6 +217,15 @@
     ctx.closePath();
   }
 
+  function hexToRgba(hex, alpha) {
+    const cleaned = String(hex || '#1D9BF0').replace('#', '');
+    if (cleaned.length !== 6) return `rgba(29, 155, 240, ${alpha})`;
+    const r = parseInt(cleaned.slice(0, 2), 16);
+    const g = parseInt(cleaned.slice(2, 4), 16);
+    const b = parseInt(cleaned.slice(4, 6), 16);
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+  }
+
   function drawImageCover(ctx, img, dx, dy, dw, dh) {
     const iw = img.naturalWidth || img.width || 1;
     const ih = img.naturalHeight || img.height || 1;
@@ -206,25 +237,21 @@
     ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
   }
 
-  function computeMediaBlockHeight(mediaItems, imageMap, width, isQuote) {
+  function computeMediaBlockHeight(mediaItems, imageMap, width, isCompact) {
     if (!mediaItems || mediaItems.length === 0) return 0;
     const count = mediaItems.length;
     if (count === 1) {
       const loaded = imageMap.get(mediaItems[0].url);
       if (loaded && loaded.naturalWidth && loaded.naturalHeight) {
         const ratio = loaded.naturalHeight / loaded.naturalWidth;
-        const maxRatio = isQuote ? 0.65 : 1.32;
+        const maxRatio = isCompact ? 0.65 : 1.32;
         const minRatio = 0.45;
         return Math.round(width * Math.min(maxRatio, Math.max(minRatio, ratio)));
       }
-      return Math.round(width * (isQuote ? 0.56 : 0.62));
+      return Math.round(width * (isCompact ? 0.54 : 0.60));
     }
-    if (count === 2) {
-      return Math.round(width * (isQuote ? 0.44 : 0.56));
-    }
-    if (count === 3) {
-      return Math.round(width * 0.62);
-    }
+    if (count === 2) return Math.round(width * (isCompact ? 0.44 : 0.56));
+    if (count === 3) return Math.round(width * 0.62);
     return Math.round(width * 0.64);
   }
 
@@ -247,7 +274,6 @@
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, width, height);
 
-      // Subtle top-left ambient highlight for organic depth
       const glow = ctx.createRadialGradient(width * 0.18, height * 0.12, 10, width * 0.18, height * 0.12, Math.max(width, height) * 0.72);
       glow.addColorStop(0, preset.isDark ? 'rgba(56, 189, 248, 0.12)' : 'rgba(255, 255, 255, 0.32)');
       glow.addColorStop(1, 'rgba(255, 255, 255, 0)');
@@ -278,11 +304,9 @@
 
     ctx.fillStyle = color;
     if (type === 'gold') {
-      // Rounded square for organization/business gold badge
       roundedRectPath(ctx, cx - r, cy - r, size, size, size * 0.24);
       ctx.fill();
     } else {
-      // Scalloped rosette circle
       ctx.beginPath();
       const spikes = 8;
       for (let i = 0; i < spikes * 2; i++) {
@@ -297,7 +321,6 @@
       ctx.fill();
     }
 
-    // Checkmark
     ctx.strokeStyle = '#FFFFFF';
     ctx.lineWidth = Math.max(1.5, size * 0.13);
     ctx.lineCap = 'round';
@@ -320,7 +343,6 @@
     if (img) {
       drawImageCover(ctx, img, x, y, size, size);
     } else {
-      // Clean monogram fallback
       ctx.fillStyle = preset.accent;
       ctx.fillRect(x, y, size, size);
       const initial = (splitGraphemes(String(displayName || 'X').trim())[0] || 'X').toUpperCase();
@@ -332,7 +354,6 @@
     }
     ctx.restore();
 
-    // Subtle hairline ring around avatar
     ctx.save();
     ctx.beginPath();
     ctx.arc(x + size / 2, y + size / 2, size / 2 - 0.5, 0, Math.PI * 2);
@@ -351,7 +372,6 @@
     roundedRectPath(ctx, x, y, width, height, radius);
     ctx.clip();
 
-    // Placeholder backdrop while/if an image is missing
     ctx.fillStyle = preset.quoteBg;
     ctx.fillRect(x, y, width, height);
 
@@ -391,7 +411,6 @@
         ctx.fillRect(r.x, r.y, r.w, r.h);
       }
 
-      // Overlay for video / GIF items
       if (r.item.type === 'video' || r.item.type === 'gif') {
         const cx = r.x + r.w / 2;
         const cy = r.y + r.h / 2;
@@ -412,7 +431,6 @@
           ctx.closePath();
           ctx.fill();
         }
-        // Subtle pill in bottom-left
         const label = r.item.type === 'gif' ? 'GIF' : 'VIDEO';
         ctx.font = `700 11px ${preset.fontFamily}`;
         const pillW = ctx.measureText(label).width + 14;
@@ -427,13 +445,11 @@
         ctx.textBaseline = 'middle';
         ctx.fillText(label, px + 7, py + pillH / 2 + 0.5);
       }
-
       ctx.restore();
     }
 
     ctx.restore();
 
-    // Subtle outer border around media container
     ctx.save();
     roundedRectPath(ctx, x + 0.5, y + 0.5, width - 1, height - 1, radius);
     ctx.strokeStyle = preset.divider;
@@ -442,7 +458,7 @@
     ctx.restore();
   }
 
-  function drawRichLines(ctx, lines, x, startY, lineHeight, fontStr, preset) {
+  function drawRichLines(ctx, lines, x, startY, lineHeight, fontStr, preset, colorOverride) {
     ctx.save();
     ctx.font = fontStr;
     ctx.textAlign = 'left';
@@ -452,11 +468,75 @@
     for (const line of lines) {
       let curX = x;
       for (const seg of line) {
-        ctx.fillStyle = seg.accent ? preset.accent : preset.textPrimary;
+        ctx.fillStyle = seg.accent ? preset.accent : (colorOverride || preset.textPrimary);
         ctx.fillText(seg.text, curX, y);
         curX += seg.width;
       }
       y += lineHeight;
+    }
+    ctx.restore();
+  }
+
+  function drawPoll(ctx, poll, x, y, width, preset) {
+    if (!poll || !Array.isArray(poll.options) || poll.options.length === 0) return;
+    const rowH = 36;
+    const rowGap = 8;
+
+    ctx.save();
+    for (let i = 0; i < poll.options.length; i++) {
+      const opt = poll.options[i];
+      const ry = y + i * (rowH + rowGap);
+      const pct = typeof opt.percent === 'number' ? Math.max(0, Math.min(100, opt.percent)) : 0;
+
+      // Track background
+      roundedRectPath(ctx, x, ry, width, rowH, 9);
+      ctx.fillStyle = preset.quoteBg;
+      ctx.fill();
+
+      // Proportional progress bar
+      if (pct > 0) {
+        const barW = Math.max(10, (width * pct) / 100);
+        ctx.save();
+        roundedRectPath(ctx, x, ry, width, rowH, 9);
+        ctx.clip();
+        roundedRectPath(ctx, x, ry, barW, rowH, 9);
+        ctx.fillStyle = opt.isWinner
+          ? hexToRgba(preset.accent, preset.isDark ? 0.28 : 0.18)
+          : (preset.isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.07)');
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Subtle border
+      roundedRectPath(ctx, x + 0.5, ry + 0.5, width - 1, rowH - 1, 9);
+      ctx.strokeStyle = opt.isWinner ? hexToRgba(preset.accent, 0.45) : preset.quoteBorder;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      // Option label & right-aligned percentage
+      const pctStr = typeof opt.percent === 'number' ? `${opt.percent % 1 === 0 ? opt.percent : opt.percent.toFixed(1)}%` : '';
+      ctx.font = `${opt.isWinner ? '700' : '500'} 14px ${preset.fontFamily}`;
+      const pctW = pctStr ? ctx.measureText(pctStr).width + 18 : 0;
+
+      ctx.fillStyle = preset.textPrimary;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(truncateSingleLine(ctx, opt.label, Math.max(80, width - 28 - pctW)), x + 13, ry + rowH / 2 + 0.5);
+
+      if (pctStr) {
+        ctx.fillStyle = opt.isWinner ? preset.accent : preset.textSecondary;
+        ctx.textAlign = 'right';
+        ctx.fillText(pctStr, x + width - 13, ry + rowH / 2 + 0.5);
+      }
+    }
+
+    if (poll.summary) {
+      const sumY = y + poll.options.length * (rowH + rowGap) + 2;
+      ctx.font = `400 12.5px ${preset.fontFamily}`;
+      ctx.fillStyle = preset.textMuted;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText(poll.summary, x + 2, sumY);
     }
     ctx.restore();
   }
@@ -488,7 +568,6 @@
     if (!qrMatrix) return;
     ctx.save();
 
-    // Clean rounded white container with quiet zone
     roundedRectPath(ctx, x, y, boxSize, boxSize, 10);
     ctx.fillStyle = preset.qrBg;
     ctx.fill();
@@ -504,7 +583,6 @@
     for (let r = 0; r < qrMatrix.size; r++) {
       for (let c = 0; c < qrMatrix.size; c++) {
         if (qrMatrix.modules[r][c]) {
-          // Slight +0.15 overlap prevents subpixel hairlines between adjacent dark modules
           ctx.fillRect(
             x + quietPad + c * cell,
             y + quietPad + r * cell,
@@ -518,16 +596,23 @@
   }
 
   /**
-   * Renders a tweet into a target HTMLCanvasElement (or creates a new offscreen canvas).
-   * @param {Object} tweet - Extracted tweet data
-   * @param {Object} rawSettings - User settings
-   * @param {Map<string, HTMLImageElement|ImageBitmap>} imageMap - Preloaded images keyed by URL
-   * @param {HTMLCanvasElement} [targetCanvas] - Optional existing canvas (used in Popup live preview)
-   * @returns {HTMLCanvasElement}
+   * Renders subtle plugin watermark centered on the outer canvas beneath the card.
    */
+  function drawWatermark(ctx, outerWidth, yCenter, preset) {
+    ctx.save();
+    const label = 'XShareCard';
+    ctx.font = `600 11.5px ${preset.fontFamily}`;
+    ctx.fillStyle = preset.watermarkColor || (preset.isDark ? 'rgba(255,255,255,0.34)' : 'rgba(15,23,42,0.34)');
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, outerWidth / 2, yCenter);
+    ctx.restore();
+  }
+
   function renderToCanvas(tweet, rawSettings, imageMap, targetCanvas) {
     const presetsApi = root.XShareCardPresets;
     const qrApi = root.XShareCardQR;
+    const i18nApi = root.XShareCardI18n;
     const settings = presetsApi.sanitizeSettings(rawSettings);
     const preset = presetsApi.getPreset(settings.presetId);
     const pad = PADDING_MAP[settings.paddingSize] || PADDING_MAP.md;
@@ -538,17 +623,23 @@
     const canvas = targetCanvas || document.createElement('canvas');
     const measureCtx = canvas.getContext('2d');
 
-    const outerWidth = CARD_LOGICAL_WIDTH;
-    const cardWidth = outerWidth - pad.outer * 2;
+    const isLandscape = settings.aspectRatio === '16:9';
+    const outerWidth = isLandscape ? LANDSCAPE_LOGICAL_WIDTH : CARD_LOGICAL_WIDTH;
+    const cardWidth = isLandscape ? Math.min(620, outerWidth - pad.outer * 2) : (outerWidth - pad.outer * 2);
     const contentWidth = cardWidth - pad.cardX * 2;
 
     const bodyFont = `400 ${fontCfg.body}px ${preset.fontFamily}`;
+    const transFont = `400 ${Math.max(14.5, fontCfg.body - 1)}px ${preset.fontFamily}`;
+    const transLineHeight = Math.round(fontCfg.lineHeight * 0.94);
     const quoteFont = `400 ${fontCfg.quote}px ${preset.fontFamily}`;
+
+    const i18nMsg = (key, fallback) => (i18nApi ? i18nApi.t(key, settings.language) : fallback);
 
     // ---------- PASS 1: EXACT LAYOUT MEASUREMENT ----------
     let cursorY = pad.cardY;
 
-    // 1. Header
+    // 1. Main Header
+    const mainHeaderRelY = cursorY;
     const avatarSize = 46;
     const headerHeight = settings.showAvatar ? avatarSize : 42;
     cursorY += headerHeight;
@@ -560,6 +651,49 @@
     const bodyStartY = cursorY + bodyTopGap;
     cursorY = bodyStartY + bodyHeight;
 
+    // 2b. Optional X Native Bilingual Translation
+    const hasTranslation = Boolean(tweet.translation && tweet.translation.text);
+    let transStartY = cursorY;
+    let transLines = [];
+    let transLabel = '';
+    if (hasTranslation) {
+      transLabel = tweet.translation.label || i18nMsg('cardTranslationLabel', 'Translation');
+      transLines = wrapRichText(measureCtx, tweet.translation.text, contentWidth, transFont);
+      transStartY = cursorY + 14;
+      cursorY = transStartY + 26 + transLines.length * transLineHeight;
+    }
+
+    // 2c. Optional X Poll
+    const hasPoll = Boolean(tweet.poll && Array.isArray(tweet.poll.options) && tweet.poll.options.length > 0);
+    let pollStartY = cursorY;
+    let pollHeight = 0;
+    if (hasPoll) {
+      pollStartY = cursorY + 16;
+      const optCount = Math.min(4, tweet.poll.options.length);
+      pollHeight = optCount * 36 + Math.max(0, optCount - 1) * 8 + (tweet.poll.summary ? 22 : 0);
+      cursorY = pollStartY + pollHeight;
+    }
+
+    // 2d. Optional X Article Card
+    const hasArticle = Boolean(tweet.article && (tweet.article.title || tweet.article.coverUrl));
+    let articleStartY = cursorY;
+    let articleBoxH = 0;
+    let articleCoverH = 0;
+    let articleTitleLines = [];
+    let articleExcerptLines = [];
+    if (hasArticle) {
+      articleStartY = cursorY + 16;
+      const hasCover = Boolean(settings.showMedia && tweet.article.coverUrl && images.get(tweet.article.coverUrl));
+      articleCoverH = hasCover ? Math.round(contentWidth * 0.46) : 0;
+      articleTitleLines = wrapRichText(measureCtx, tweet.article.title, contentWidth - 28, `700 17px ${preset.fontFamily}`).slice(0, 2);
+      articleExcerptLines = tweet.article.excerpt
+        ? wrapRichText(measureCtx, tweet.article.excerpt, contentWidth - 28, `400 14px ${preset.fontFamily}`).slice(0, 3)
+        : [];
+      articleBoxH = articleCoverH + 16 + 24 + articleTitleLines.length * 24 +
+        (articleExcerptLines.length > 0 ? 6 + articleExcerptLines.length * 21 : 0) + 14;
+      cursorY = articleStartY + articleBoxH;
+    }
+
     // 3. Main media grid
     const visibleMedia = settings.showMedia && Array.isArray(tweet.media) ? tweet.media.slice(0, 4) : [];
     const mediaTopGap = visibleMedia.length > 0 ? 16 : 0;
@@ -567,8 +701,8 @@
     const mediaStartY = cursorY + mediaTopGap;
     cursorY = mediaStartY + mediaHeight;
 
-    // 4. Link preview card (only when no main media)
-    const showLinkCard = settings.showMedia && visibleMedia.length === 0 && tweet.linkCard && (tweet.linkCard.title || tweet.linkCard.domain);
+    // 4. Link preview card (only when no main media & no article)
+    const showLinkCard = settings.showMedia && visibleMedia.length === 0 && !hasArticle && tweet.linkCard && (tweet.linkCard.title || tweet.linkCard.domain);
     let linkCardStartY = cursorY;
     let linkCardHeight = 0;
     let linkCardImgH = 0;
@@ -602,13 +736,9 @@
       const qMedia = settings.showMedia && Array.isArray(tweet.quote.media) ? tweet.quote.media.slice(0, 2) : [];
       quoteMediaH = computeMediaBlockHeight(qMedia, images, quoteInnerW, true);
 
-      let qInnerH = 24; // quote author row
-      if (quoteLines.length > 0) {
-        qInnerH += 10 + quoteLines.length * fontCfg.quoteLineHeight;
-      }
-      if (quoteMediaH > 0) {
-        qInnerH += 12 + quoteMediaH;
-      }
+      let qInnerH = 24;
+      if (quoteLines.length > 0) qInnerH += 10 + quoteLines.length * fontCfg.quoteLineHeight;
+      if (quoteMediaH > 0) qInnerH += 12 + quoteMediaH;
       quoteBoxHeight = quotePadY * 2 + qInnerH;
       cursorY = quoteStartY + quoteBoxHeight;
     }
@@ -635,7 +765,19 @@
     }
 
     const cardHeight = cursorY + pad.cardY;
-    const outerHeight = cardHeight + pad.outer * 2;
+    const watermarkReserve = settings.showWatermark ? 22 : 0;
+    const naturalOuterHeight = cardHeight + pad.outer * 2 + watermarkReserve;
+
+    // Apply target aspect ratio (never clips tall cards; centers shorter cards gracefully)
+    let minRatioHeight = naturalOuterHeight;
+    if (settings.aspectRatio === '3:4') {
+      minRatioHeight = Math.round((outerWidth * 4) / 3);
+    } else if (settings.aspectRatio === '1:1') {
+      minRatioHeight = outerWidth;
+    } else if (settings.aspectRatio === '16:9') {
+      minRatioHeight = Math.round((outerWidth * 9) / 16);
+    }
+    const outerHeight = Math.max(naturalOuterHeight, minRatioHeight);
 
     // ---------- PASS 2: HIGH-DPI PAINT ----------
     canvas.width = Math.round(outerWidth * scale);
@@ -651,9 +793,10 @@
     // 1. Outer background
     drawOuterBackground(ctx, outerWidth, outerHeight, preset);
 
-    // 2. Card container with diffused shadow
-    const cardX = pad.outer;
-    const cardY = pad.outer;
+    // 2. Card container (horizontally & vertically balanced inside outer frame)
+    const cardX = Math.round((outerWidth - cardWidth) / 2);
+    const usableH = outerHeight - watermarkReserve;
+    const cardY = Math.round(Math.max(pad.outer, (usableH - cardHeight) / 2));
     const cardRadius = preset.isNativeStyle ? 16 : 22;
 
     ctx.save();
@@ -666,7 +809,6 @@
     ctx.fill();
     ctx.restore();
 
-    // Crisp card border
     ctx.save();
     roundedRectPath(ctx, cardX + 0.5, cardY + 0.5, cardWidth - 1, cardHeight - 1, cardRadius);
     ctx.strokeStyle = preset.cardBorder;
@@ -676,8 +818,8 @@
 
     const contentX = cardX + pad.cardX;
 
-    // 3. Header (Avatar, Author, Verified Badge, X Mark)
-    const headerY = cardY + pad.cardY;
+    // 3. Main Header
+    const headerY = cardY + mainHeaderRelY;
     let textLeftX = contentX;
     if (settings.showAvatar) {
       const avatarImg = tweet.author.avatarUrl ? images.get(tweet.author.avatarUrl) : null;
@@ -718,6 +860,79 @@
       drawRichLines(ctx, bodyLines, contentX, cardY + bodyStartY, fontCfg.lineHeight, bodyFont, preset);
     }
 
+    // 4b. Bilingual Translation Block
+    if (hasTranslation && transLines.length > 0) {
+      const ty = cardY + transStartY;
+      ctx.save();
+      ctx.strokeStyle = preset.divider;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(contentX, ty + 0.5);
+      ctx.lineTo(contentX + contentWidth, ty + 0.5);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.font = `600 11.5px ${preset.fontFamily}`;
+      ctx.fillStyle = preset.textMuted;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText(truncateSingleLine(ctx, transLabel, contentWidth), contentX, ty + 8);
+      ctx.restore();
+
+      drawRichLines(ctx, transLines, contentX, ty + 26, transLineHeight, transFont, preset);
+    }
+
+    // 4c. X Poll Block
+    if (hasPoll) {
+      drawPoll(ctx, tweet.poll, contentX, cardY + pollStartY, contentWidth, preset);
+    }
+
+    // 4d. X Article Card
+    if (hasArticle) {
+      const ax = contentX;
+      const ay = cardY + articleStartY;
+      ctx.save();
+      roundedRectPath(ctx, ax, ay, contentWidth, articleBoxH, 14);
+      ctx.fillStyle = preset.quoteBg;
+      ctx.fill();
+      ctx.clip();
+
+      if (articleCoverH > 0) {
+        const aImg = images.get(tweet.article.coverUrl);
+        if (aImg) drawImageCover(ctx, aImg, ax, ay, contentWidth, articleCoverH);
+      }
+
+      let curAy = ay + articleCoverH + 14;
+      const badgeText = i18nMsg('cardArticleBadge', 'ARTICLE');
+      ctx.font = `700 10.5px ${preset.fontFamily}`;
+      const bw = ctx.measureText(badgeText).width + 14;
+      roundedRectPath(ctx, ax + 14, curAy, bw, 19, 5);
+      ctx.fillStyle = hexToRgba(preset.accent, 0.14);
+      ctx.fill();
+      ctx.fillStyle = preset.accent;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(badgeText, ax + 21, curAy + 10);
+      curAy += 24;
+
+      if (articleTitleLines.length > 0) {
+        drawRichLines(ctx, articleTitleLines, ax + 14, curAy, 24, `700 17px ${preset.fontFamily}`, preset);
+        curAy += articleTitleLines.length * 24 + 6;
+      }
+      if (articleExcerptLines.length > 0) {
+        drawRichLines(ctx, articleExcerptLines, ax + 14, curAy, 21, `400 14px ${preset.fontFamily}`, preset, preset.textSecondary);
+      }
+      ctx.restore();
+
+      ctx.save();
+      roundedRectPath(ctx, ax + 0.5, ay + 0.5, contentWidth - 1, articleBoxH - 1, 14);
+      ctx.strokeStyle = preset.quoteBorder;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // 5. Media Grid
     if (visibleMedia.length > 0) {
       drawMediaGrid(ctx, visibleMedia, images, contentX, cardY + mediaStartY, contentWidth, mediaHeight, 14, preset);
@@ -735,9 +950,7 @@
 
       if (linkCardImgH > 0) {
         const lImg = images.get(tweet.linkCard.imageUrl);
-        if (lImg) {
-          drawImageCover(ctx, lImg, lx, ly, contentWidth, linkCardImgH);
-        }
+        if (lImg) drawImageCover(ctx, lImg, lx, ly, contentWidth, linkCardImgH);
       }
 
       let ty = ly + linkCardImgH + 11;
@@ -779,7 +992,6 @@
       const qInnerX = qx + quotePadX;
       const qAuthor = tweet.quote.author;
 
-      // Mini quote avatar + name + handle
       let qTextStartX = qInnerX;
       if (settings.showAvatar) {
         const qAvatarImg = qAuthor.avatarUrl ? images.get(qAuthor.avatarUrl) : null;
@@ -886,6 +1098,13 @@
         const qrY = fY + Math.max(0, (footerHeight - qrBoxSize) / 2);
         drawQrCode(ctx, qrMatrix, qrX, qrY, qrBoxSize, preset);
       }
+    }
+
+    // 9. Subtle default plugin watermark on outer canvas beneath card
+    if (settings.showWatermark) {
+      const bottomBandTop = cardY + cardHeight;
+      const watermarkY = bottomBandTop + (outerHeight - bottomBandTop) / 2 + 1;
+      drawWatermark(ctx, outerWidth, watermarkY, preset);
     }
 
     return canvas;

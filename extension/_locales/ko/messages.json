@@ -1,6 +1,6 @@
 {
   "extName": { "message": "XShareCard - X 게시물 공유 카드" },
-  "extDescription": { "message": "X (Twitter) 모든 게시물 하단에 원클릭 공유 카드 저장 버튼을 추가합니다. 8가지 테마, 이미지, 인용 게시물, 오프라인 QR 코드를 지원합니다." },
+  "extDescription": { "message": "X (Twitter) 모든 게시물 하단에 원클릭 공유 카드 저장 버튼을 추가합니다. 4가지 테마, 이미지, 인용 게시물, 오프라인 QR 코드를 지원합니다." },
   "actionTitle": { "message": "XShareCard 카드 스타일 설정" },
   "btnAriaLabel": { "message": "게시물을 공유 카드로 저장" },
   "btnTooltip": { "message": "공유 카드 PNG 저장 (XShareCard)" },

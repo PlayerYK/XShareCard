@@ -1,6 +1,6 @@
 {
   "extName": { "message": "XShareCard - Xポスト共有カード" },
-  "extDescription": { "message": "X (Twitter) の各ポスト下部にワンクリック保存ボタンを追加。8種のテーマ、画像、引用ポスト、オフラインQRコード付きの高画質PNGカードを保存。" },
+  "extDescription": { "message": "X (Twitter) の各ポスト下部にワンクリック保存ボタンを追加。4種のテーマ、画像、引用ポスト、オフラインQRコード付きの高画質PNGカードを保存。" },
   "actionTitle": { "message": "XShareCard カード設定" },
   "btnAriaLabel": { "message": "ポストを共有カードとして保存" },
   "btnTooltip": { "message": "共有カードPNGを保存 (XShareCard)" },

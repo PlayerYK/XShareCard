@@ -10,11 +10,8 @@
   <div class="app">
     <header class="header">
       <div class="brand">
-        <img src="../icons/icon32.png" alt="XShareCard" class="brand-icon" width="26" height="26">
-        <div class="brand-text">
-          <h1 class="brand-title">XShareCard</h1>
-          <p class="brand-sub" data-i18n="brandSub">Click the card icon under any post to save PNG</p>
-        </div>
+        <img src="../icons/icon32.png" alt="XShareCard" class="brand-icon" width="24" height="24">
+        <h1 class="brand-title">XShareCard</h1>
       </div>
       <div class="header-right">
         <select id="langSelect" class="lang-select" aria-label="Language"></select>
@@ -84,12 +81,26 @@
             <span class="toggle-box" aria-hidden="true"></span>
             <span class="toggle-text" data-i18n="elBrandMark">X Corner Mark</span>
           </label>
+          <label class="toggle-chip">
+            <input type="checkbox" data-setting="showWatermark">
+            <span class="toggle-box" aria-hidden="true"></span>
+            <span class="toggle-text" data-i18n="elWatermark">Plugin Watermark</span>
+          </label>
         </div>
       </section>
 
       <section class="control-group">
-        <h2 class="section-label" data-i18n="sectionLayout">Typography & Export</h2>
+        <h2 class="section-label" data-i18n="sectionLayout">Layout & Export</h2>
         <div class="segment-rows">
+          <div class="segment-row">
+            <span class="row-label" data-i18n="labelAspectRatio">Aspect Ratio</span>
+            <div class="segmented" data-segment="aspectRatio" role="radiogroup">
+              <button type="button" class="seg-btn" data-value="auto" data-i18n="ratioAuto">Auto</button>
+              <button type="button" class="seg-btn" data-value="3:4">3:4</button>
+              <button type="button" class="seg-btn" data-value="1:1">1:1</button>
+              <button type="button" class="seg-btn" data-value="16:9">16:9</button>
+            </div>
+          </div>
           <div class="segment-row">
             <span class="row-label" data-i18n="labelFontSize">Font Size</span>
             <div class="segmented" data-segment="fontSize" role="radiogroup">
@@ -113,24 +124,34 @@
               <button type="button" class="seg-btn" data-value="3" data-i18n="scale3x">3x Ultra</button>
             </div>
           </div>
+          <div class="segment-row">
+            <span class="row-label" data-i18n="labelClickAction">On Click</span>
+            <div class="segmented" data-segment="clickAction" role="radiogroup">
+              <button type="button" class="seg-btn" data-value="download" data-i18n="actionDownload">Download</button>
+              <button type="button" class="seg-btn" data-value="copy" data-i18n="actionCopy">Copy Only</button>
+              <button type="button" class="seg-btn" data-value="both" data-i18n="actionBoth">Both</button>
+            </div>
+          </div>
         </div>
-
-        <label class="switch-row">
-          <span class="switch-label-group">
-            <span class="switch-title" data-i18n="switchCopyTitle">Also copy image to clipboard</span>
-            <span class="switch-desc" data-i18n="switchCopyDesc">Paste directly into chats or social apps</span>
-          </span>
-          <span class="switch-control">
-            <input type="checkbox" data-setting="copyToClipboard">
-            <span class="switch-track" aria-hidden="true"></span>
-          </span>
-        </label>
       </section>
     </main>
 
+    <aside id="reviewBanner" class="review-banner" hidden>
+      <span class="review-text" data-i18n="reviewPromptText">Enjoying XShareCard?</span>
+      <div class="review-actions">
+        <a id="rateStoreLink" class="review-link primary" target="_blank" rel="noopener noreferrer" data-i18n="reviewRateLink">Rate 5★</a>
+        <a id="githubStarLink" class="review-link" href="https://github.com/PlayerYK/XShareCard" target="_blank" rel="noopener noreferrer" data-i18n="reviewStarLink">GitHub</a>
+        <button id="dismissReviewBtn" type="button" class="review-dismiss" aria-label="Dismiss">×</button>
+      </div>
+    </aside>
+
     <footer class="footer">
-      <span class="footer-note" data-i18n="footerNote">100% local rendering & offline QR code</span>
-      <button id="resetBtn" type="button" class="text-btn muted" data-i18n="btnReset">Reset</button>
+      <span id="footerVersion" class="footer-note">XShareCard</span>
+      <div class="footer-actions">
+        <a id="feedbackLink" class="text-btn muted footer-link" href="https://github.com/PlayerYK/XShareCard/issues" target="_blank" rel="noopener noreferrer" data-i18n="btnFeedback">Feedback</a>
+        <span class="footer-sep" aria-hidden="true">·</span>
+        <button id="resetBtn" type="button" class="text-btn muted" data-i18n="btnReset">Reset</button>
+      </div>
     </footer>
   </div>
 

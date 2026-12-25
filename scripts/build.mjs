@@ -19,6 +19,7 @@ const unpackedDir = path.join(distDir, 'unpacked');
 
 const args = new Set(process.argv.slice(2));
 const cleanOnly = args.has('--clean');
+const skipBump = args.has('--no-bump');
 
 // Explicit allow-list of files/extensions to ship in the store package
 const ALLOWED_EXTS = new Set(['.json', '.js', '.css', '.html', '.png']);
@@ -141,6 +142,17 @@ function collectFiles(baseDir, currentDir = baseDir, list = []) {
   return list;
 }
 
+function bumpLastVersionSegment(versionStr) {
+  const parts = String(versionStr || '1.0.0').trim().split('.');
+  const lastIdx = parts.length - 1;
+  const lastNum = Number.parseInt(parts[lastIdx], 10);
+  if (!Number.isFinite(lastNum) || lastNum < 0) {
+    throw new Error(`Invalid version format: ${versionStr}`);
+  }
+  parts[lastIdx] = String(lastNum + 1);
+  return parts.join('.');
+}
+
 function main() {
   if (fs.existsSync(distDir)) {
     fs.rmSync(distDir, { recursive: true, force: true });
@@ -151,12 +163,27 @@ function main() {
   }
 
   const manifestPath = path.join(srcDir, 'manifest.json');
+  const pkgPath = path.join(rootDir, 'package.json');
   if (!fs.existsSync(manifestPath)) {
     throw new Error('extension/manifest.json not found');
   }
 
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-  const safeVersion = String(manifest.version || '1.0.0').replace(/[^0-9.]/g, '') || '1.0.0';
+  const prevVersion = String(manifest.version || '1.0.0').replace(/[^0-9.]/g, '') || '1.0.0';
+  const nextVersion = skipBump ? prevVersion : bumpLastVersionSegment(prevVersion);
+
+  if (nextVersion !== prevVersion) {
+    manifest.version = nextVersion;
+    fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n', 'utf8');
+    if (fs.existsSync(pkgPath)) {
+      const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+      pkg.version = nextVersion;
+      fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n', 'utf8');
+    }
+    console.log(`Bumped version: ${prevVersion} -> ${nextVersion}`);
+  }
+
+  const safeVersion = nextVersion;
 
   const files = collectFiles(srcDir);
   fs.mkdirSync(unpackedDir, { recursive: true });

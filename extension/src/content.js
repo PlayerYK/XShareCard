@@ -1,7 +1,8 @@
 /**
- * XShareCard - Content Script for x.com / twitter.com.
+ * XShareCard - Content Script for x.com / twitter.com (v1.1).
  * Injects a native-feeling "Save Share Card" button into each tweet's action bar.
- * Clicking directly exports a high-DPI PNG card using the user's Popup settings.
+ * Supports one-click Download / Copy-Only / Both,
+ * long-post truncation hint, and purely local export counting.
  */
 (function () {
   'use strict';
@@ -17,7 +18,8 @@
 
   let currentSettings = presetsApi.sanitizeSettings(presetsApi.DEFAULT_SETTINGS);
   let activeToastTimer = null;
-  let lastBlobForCopy = null;
+  let lastBlobForAction = null;
+  let lastTweetForAction = null;
 
   function msg(key) {
     return i18nApi ? i18nApi.t(key, currentSettings.language) : key;
@@ -30,7 +32,6 @@
     });
   }
 
-  // Load initial user settings from chrome.storage.sync
   function loadSettings() {
     return new Promise((resolve) => {
       if (!chrome || !chrome.storage || !chrome.storage.sync) {
@@ -43,6 +44,15 @@
         }
         resolve(currentSettings);
       });
+    });
+  }
+
+  function incrementLocalExportCount() {
+    if (!chrome || !chrome.storage || !chrome.storage.local) return;
+    chrome.storage.local.get({ xscExportCount: 0 }, (data) => {
+      if (chrome.runtime.lastError) return;
+      const next = (typeof data.xscExportCount === 'number' ? data.xscExportCount : 0) + 1;
+      chrome.storage.local.set({ xscExportCount: next });
     });
   }
 
@@ -79,9 +89,7 @@
       'aria-hidden': 'true',
       class: 'xsc-icon-card'
     });
-    // Rounded card frame
     svg.appendChild(createSvgEl('rect', { x: '3', y: '4', width: '18', height: '16', rx: '3' }));
-    // Subtle top quote line + picture mountain + download arrow accent
     svg.appendChild(createSvgEl('circle', { cx: '8.5', cy: '9.5', r: '1.35', fill: 'currentColor', stroke: 'none' }));
     svg.appendChild(createSvgEl('path', { d: 'M12 9h5.5' }));
     svg.appendChild(createSvgEl('path', { d: 'M6.5 16l3.5-3.5 2.6 2.6 2.2-2.2 2.7 3.1' }));
@@ -148,35 +156,42 @@
     });
   }
 
-  async function preloadTweetImages(tweet, settings) {
-    const urls = new Set();
-    if (settings.showAvatar && tweet.author.avatarUrl) {
-      urls.add(tweet.author.avatarUrl);
+  function collectPostImageUrls(post, settings, urlSet) {
+    if (!post) return;
+    if (settings.showAvatar && post.author && post.author.avatarUrl) {
+      urlSet.add(post.author.avatarUrl);
     }
-    if (settings.showMedia && Array.isArray(tweet.media)) {
-      for (const m of tweet.media.slice(0, 4)) {
-        if (m.url) urls.add(m.url);
+    if (settings.showMedia && Array.isArray(post.media)) {
+      for (const m of post.media.slice(0, 4)) {
+        if (m.url) urlSet.add(m.url);
       }
     }
-    if (settings.showMedia && tweet.linkCard && tweet.linkCard.imageUrl) {
-      urls.add(tweet.linkCard.imageUrl);
+    if (settings.showMedia && post.article && post.article.coverUrl) {
+      urlSet.add(post.article.coverUrl);
     }
-    if (settings.showQuote && tweet.quote) {
-      if (settings.showAvatar && tweet.quote.author.avatarUrl) {
-        urls.add(tweet.quote.author.avatarUrl);
+    if (settings.showMedia && post.linkCard && post.linkCard.imageUrl) {
+      urlSet.add(post.linkCard.imageUrl);
+    }
+    if (settings.showQuote && post.quote) {
+      if (settings.showAvatar && post.quote.author && post.quote.author.avatarUrl) {
+        urlSet.add(post.quote.author.avatarUrl);
       }
-      if (settings.showMedia && Array.isArray(tweet.quote.media)) {
-        for (const qm of tweet.quote.media.slice(0, 2)) {
-          if (qm.url) urls.add(qm.url);
+      if (settings.showMedia && Array.isArray(post.quote.media)) {
+        for (const qm of post.quote.media.slice(0, 2)) {
+          if (qm.url) urlSet.add(qm.url);
         }
       }
     }
+  }
+
+  async function preloadTweetImages(tweet, settings) {
+    const urls = new Set();
+    collectPostImageUrls(tweet, settings, urls);
 
     const imageMap = new Map();
     const entries = Array.from(urls);
     await Promise.all(entries.map(async (url) => {
       let img = await fetchViaBackground(url);
-      // Fallback: if upgraded _400x400 avatar failed, retry _bigger
       if (!img && url.includes('_400x400.')) {
         img = await fetchViaBackground(url.replace('_400x400.', '_bigger.'));
       }
@@ -222,11 +237,12 @@
     }
   }
 
-  function showToast(message, isError, allowCopyAction) {
+  /**
+   * quickAction: 'copy' | 'download' | null
+   */
+  function showToast(message, isError, quickAction) {
     let toast = document.getElementById('xsc-toast');
-    if (toast) {
-      toast.remove();
-    }
+    if (toast) toast.remove();
     if (activeToastTimer) {
       clearTimeout(activeToastTimer);
       activeToastTimer = null;
@@ -243,7 +259,7 @@
     msgSpan.textContent = message;
     toast.appendChild(msgSpan);
 
-    if (allowCopyAction && lastBlobForCopy && navigator.clipboard && typeof ClipboardItem !== 'undefined') {
+    if (quickAction === 'copy' && lastBlobForAction && navigator.clipboard && typeof ClipboardItem !== 'undefined') {
       const copyBtn = document.createElement('button');
       copyBtn.type = 'button';
       copyBtn.className = 'xsc-toast-copy-btn';
@@ -251,11 +267,24 @@
       copyBtn.addEventListener('click', async (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
-        const ok = await copyBlobToClipboard(lastBlobForCopy);
+        const ok = await copyBlobToClipboard(lastBlobForAction);
         copyBtn.textContent = ok ? msg('toastCopied') : msg('toastCopyFailed');
         copyBtn.disabled = true;
       });
       toast.appendChild(copyBtn);
+    } else if (quickAction === 'download' && lastBlobForAction && lastTweetForAction) {
+      const dlBtn = document.createElement('button');
+      dlBtn.type = 'button';
+      dlBtn.className = 'xsc-toast-copy-btn';
+      dlBtn.textContent = msg('toastDownloadBtn');
+      dlBtn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        triggerPngDownload(lastBlobForAction, lastTweetForAction);
+        dlBtn.textContent = msg('toastDownloaded');
+        dlBtn.disabled = true;
+      });
+      toast.appendChild(dlBtn);
     }
 
     document.body.appendChild(toast);
@@ -268,7 +297,7 @@
       setTimeout(() => {
         if (toast.parentNode) toast.remove();
       }, 240);
-    }, 3600);
+    }, 4000);
   }
 
   async function handleCardButtonClick(event, articleEl, btnEl, iconHolder) {
@@ -289,24 +318,42 @@
 
       const imageMap = await preloadTweetImages(tweet, settings);
       const blob = await rendererApi.renderToBlob(tweet, settings, imageMap);
-      lastBlobForCopy = blob;
+      lastBlobForAction = blob;
+      lastTweetForAction = tweet;
 
-      triggerPngDownload(blob, tweet);
+      const truncSuffix = tweet.isTruncated ? msg('toastTruncatedHint') : '';
+      let toastText = '';
+      let quickAction = null;
 
-      let copied = false;
-      if (settings.copyToClipboard) {
-        copied = await copyBlobToClipboard(blob);
+      if (settings.clickAction === 'copy') {
+        const copied = await copyBlobToClipboard(blob);
+        if (copied) {
+          toastText = msg('toastCopiedOnly') + truncSuffix;
+          quickAction = 'download';
+        } else {
+          // Graceful fallback to download if clipboard write was blocked
+          triggerPngDownload(blob, tweet);
+          toastText = msg('toastSaved') + truncSuffix;
+          quickAction = null;
+        }
+      } else if (settings.clickAction === 'both') {
+        triggerPngDownload(blob, tweet);
+        const copied = await copyBlobToClipboard(blob);
+        toastText = (copied ? msg('toastSavedCopied') : msg('toastSaved')) + truncSuffix;
+        quickAction = copied ? null : 'copy';
+      } else {
+        triggerPngDownload(blob, tweet);
+        toastText = msg('toastSaved') + truncSuffix;
+        quickAction = 'copy';
       }
+
+      incrementLocalExportCount();
 
       iconHolder.replaceChildren(createCheckSvg());
       btnEl.classList.remove('xsc-busy');
       btnEl.classList.add('xsc-done');
 
-      showToast(
-        copied ? msg('toastSavedCopied') : msg('toastSaved'),
-        false,
-        !copied
-      );
+      showToast(toastText, false, quickAction);
 
       setTimeout(() => {
         btnEl.classList.remove('xsc-done');
@@ -317,7 +364,7 @@
       btnEl.classList.remove('xsc-busy');
       iconHolder.replaceChildren(createCardIconSvg());
       btnEl.dataset.xscBusy = '0';
-      showToast(msg('toastError'), true, false);
+      showToast(msg('toastError'), true, null);
     }
   }
 
@@ -350,8 +397,6 @@
 
     actionBar.setAttribute(INJECTED_ATTR, '1');
     const buttonWrap = createActionButton(articleEl);
-
-    // Match the native trailing cluster (bookmark + share) gracefully
     actionBar.appendChild(buttonWrap);
   }
 
@@ -362,7 +407,6 @@
     }
   }
 
-  // Debounced MutationObserver for infinite scroll & SPA route changes
   let scanScheduled = false;
   function scheduleScan() {
     if (scanScheduled) return;

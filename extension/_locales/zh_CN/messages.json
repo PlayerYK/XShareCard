@@ -1,6 +1,6 @@
 {
   "extName": { "message": "XShareCard - X 推文分享卡片" },
-  "extDescription": { "message": "在 X (Twitter) 每条推文下方添加一键保存精美分享卡片按钮，支持 8 款主题、配图、引用推文、互动数据与本地离线二维码。" },
+  "extDescription": { "message": "在 X (Twitter) 每条推文下方添加一键保存精美分享卡片按钮，支持 4 款主题、配图、引用推文、互动数据与本地离线二维码。" },
   "actionTitle": { "message": "XShareCard 卡片样式设置" },
   "btnAriaLabel": { "message": "保存推文分享卡片" },
   "btnTooltip": { "message": "保存推文分享卡片 (XShareCard)" },

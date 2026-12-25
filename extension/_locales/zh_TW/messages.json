@@ -1,6 +1,6 @@
 {
   "extName": { "message": "XShareCard - X 貼文分享卡片" },
-  "extDescription": { "message": "在 X (Twitter) 每則貼文下方加入一鍵儲存精美分享卡片按鈕，支援 8 款主題、圖片、引用貼文、互動數據與本地離線 QR Code。" },
+  "extDescription": { "message": "在 X (Twitter) 每則貼文下方加入一鍵儲存精美分享卡片按鈕，支援 4 款主題、圖片、引用貼文、互動數據與本地離線 QR Code。" },
   "actionTitle": { "message": "XShareCard 卡片樣式設定" },
   "btnAriaLabel": { "message": "儲存貼文分享卡片" },
   "btnTooltip": { "message": "儲存貼文分享卡片 (XShareCard)" },
